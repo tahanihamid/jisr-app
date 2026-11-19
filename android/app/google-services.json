@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "400628780786",
+    "project_id": "jisr-app-c6fb7",
+    "storage_bucket": "jisr-app-c6fb7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:400628780786:android:1f2e719ce972a95f6eca6b",
+        "android_client_info": {
+          "package_name": "com.example.jisr_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC9FDMGJD4szl0XnKlWhH8fuKUNkRS_jyM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
