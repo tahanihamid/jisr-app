@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'login_screen.dart';
 import '../theme/colors.dart';
+import 'main_screen.dart';
+import 'welcome_screen.dart';
 
 const _logoSize = 110.0;
 const _splashDuration = Duration(seconds: 2);
@@ -20,7 +22,7 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer(_splashDuration, _goToLogin);
+    _timer = Timer(_splashDuration, _goNext);
   }
 
   @override
@@ -29,12 +31,16 @@ class _SplashScreenState extends State<SplashScreen> {
     super.dispose();
   }
 
-  void _goToLogin() {
+  // Already signed in -> go straight to the app, otherwise show Welcome
+  void _goNext() {
     if (!mounted) return;
     HapticFeedback.lightImpact();
+    final loggedIn = FirebaseAuth.instance.currentUser != null;
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      MaterialPageRoute(
+        builder: (_) => loggedIn ? const MainScreen() : const WelcomeScreen(),
+      ),
     );
   }
 
@@ -80,10 +86,10 @@ class _SplashScreenState extends State<SplashScreen> {
       width: _logoSize,
       height: _logoSize,
       decoration: BoxDecoration(
-        color: brandColor.withOpacity(0.12),
+        color: brandColor.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(24),
       ),
-     child: Image.asset(
+      child: Image.asset(
         'assets/logo.png',
         errorBuilder: (context, error, stackTrace) {
           return const Icon(

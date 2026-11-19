@@ -1,76 +1,58 @@
 import 'package:flutter/material.dart';
+import '../theme/colors.dart';
 import 'login_screen.dart';
+import 'register_screen.dart';
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    const Color mainColor = Color(0xFF0E9384);
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
 
     return Scaffold(
-      backgroundColor: Colors.white,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(25.0),
           child: Column(
             children: [
               const SizedBox(height: 50),
-
               Container(
                 height: 85,
                 width: 85,
                 decoration: BoxDecoration(
-                  color: mainColor.withOpacity(0.1),
+                  color: brandColor.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: const Icon(
                   Icons.school_outlined,
                   size: 42,
-                  color: mainColor,
+                  color: brandColor,
                 ),
               ),
-
               const SizedBox(height: 14),
-
-              const Text(
+              Text(
                 'Your bridge to the future',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Colors.grey,
-                ),
+                style: TextStyle(fontSize: 13, color: muted),
               ),
-
               const SizedBox(height: 30),
-
               const Text(
                 'Welcome to Jisr!',
-                style: TextStyle(
-                  fontSize: 25,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
               ),
-
               const SizedBox(height: 12),
-
-              const Text(
+              Text(
                 'Prepare for your career, learn from peers, and track your achievements all in one place.',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Colors.black54,
-                  height: 1.4,
-                ),
+                style: TextStyle(fontSize: 14, color: muted, height: 1.4),
               ),
-
               const Spacer(),
-
               SizedBox(
                 width: double.infinity,
                 height: 50,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: mainColor,
+                    backgroundColor: brandColor,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
@@ -80,26 +62,21 @@ class WelcomeScreen extends StatelessWidget {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => const LoginScreen(),
+                        builder: (context) => const RegisterScreen(),
                       ),
                     );
                   },
                   child: const Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        'Get Started',
-                        style: TextStyle(fontSize: 16),
-                      ),
+                      Text('Get Started', style: TextStyle(fontSize: 16)),
                       SizedBox(width: 6),
                       Icon(Icons.arrow_forward, size: 17),
                     ],
                   ),
                 ),
               ),
-
               const SizedBox(height: 10),
-
               TextButton(
                 onPressed: () {
                   Navigator.push(
@@ -109,12 +86,8 @@ class WelcomeScreen extends StatelessWidget {
                     ),
                   );
                 },
-                child: const Text(
-                  'Sign In',
-                  style: TextStyle(color: Colors.black87),
-                ),
+                child: const Text('I already have an account'),
               ),
-
               const SizedBox(height: 12),
             ],
           ),
