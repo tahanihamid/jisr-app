@@ -1,7 +1,9 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../theme/colors.dart';
 
 enum CertCategory { all, experience, skills, academic, volunteering }
+
 enum CertStatus { earned, pending }
 
 class CertificateModel {
@@ -38,7 +40,7 @@ class _CertificatesScreenState extends State<CertificatesScreen>
   late TabController _tabController;
   CertCategory _selectedCategory = CertCategory.all;
 
-  // Sample data for testing the UI
+  // Sample data for testing the UI (will come from Firestore later)
   final List<CertificateModel> _allCertificates = const [
     CertificateModel(
       title: 'Software Engineering Internship Certificate',
@@ -141,16 +143,19 @@ class _CertificatesScreenState extends State<CertificatesScreen>
 
   @override
   Widget build(BuildContext context) {
+    final borderColor =
+        context.isDarkTheme ? Colors.white24 : Colors.grey.shade300;
+
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: context.appBg,
       body: Column(
         children: [
           Container(
-            color: Colors.white,
+            color: context.cardBg,
             child: TabBar(
               controller: _tabController,
               labelColor: brandColor,
-              unselectedLabelColor: Colors.grey[600],
+              unselectedLabelColor: context.subText,
               indicatorColor: brandColor,
               indicatorWeight: 3,
               tabs: const [
@@ -167,7 +172,7 @@ class _CertificatesScreenState extends State<CertificatesScreen>
           ),
           Container(
             padding: const EdgeInsets.symmetric(vertical: 10),
-            color: Colors.white,
+            color: context.cardBg,
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -181,18 +186,17 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                         _getCategoryTitle(cat),
                         style: TextStyle(
                           fontSize: 12,
-                          color: isSelected ? Colors.white : Colors.black87,
-                          fontWeight: isSelected
-                              ? FontWeight.bold
-                              : FontWeight.normal,
+                          color: isSelected ? Colors.white : context.mainText,
+                          fontWeight:
+                              isSelected ? FontWeight.bold : FontWeight.normal,
                         ),
                       ),
                       selected: isSelected,
                       selectedColor: brandColor,
-                      backgroundColor: Colors.grey[100],
+                      backgroundColor: context.softBg,
                       showCheckmark: false,
                       side: BorderSide(
-                        color: isSelected ? brandColor : Colors.grey.shade300,
+                        color: isSelected ? brandColor : borderColor,
                       ),
                       onSelected: (val) {
                         setState(() {
@@ -234,14 +238,14 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                   ? Icons.workspace_premium_outlined
                   : Icons.pending_outlined,
               size: 50,
-              color: Colors.grey[400],
+              color: context.subText,
             ),
             const SizedBox(height: 10),
             Text(
               status == CertStatus.earned
                   ? 'No earned certificates in this section.'
                   : 'No applications under review in this section.',
-              style: TextStyle(color: Colors.grey[600], fontSize: 13),
+              style: TextStyle(color: context.subText, fontSize: 13),
             ),
           ],
         ),
@@ -277,10 +281,10 @@ class _CertificatesScreenState extends State<CertificatesScreen>
       }
     }
 
-    // Using ListTile here because it saves time and looks good
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       elevation: 1,
+      color: context.cardBg,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: ListTile(
         contentPadding:
@@ -288,9 +292,9 @@ class _CertificatesScreenState extends State<CertificatesScreen>
         leading: CircleAvatar(
           backgroundColor: isEarned
               ? (item.isInternalApp
-                  ? brandColor.withOpacity(0.1)
-                  : Colors.blueGrey.withOpacity(0.1))
-              : Colors.orange.withOpacity(0.1),
+                  ? brandColor.withValues(alpha: 0.12)
+                  : Colors.blueGrey.withValues(alpha: 0.15))
+              : Colors.orange.withValues(alpha: 0.15),
           radius: 24,
           child: Icon(
             getLeadingIcon(),
@@ -302,7 +306,11 @@ class _CertificatesScreenState extends State<CertificatesScreen>
         ),
         title: Text(
           item.title,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+            color: context.mainText,
+          ),
         ),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 4),
@@ -311,7 +319,7 @@ class _CertificatesScreenState extends State<CertificatesScreen>
             children: [
               Text(
                 '${item.organization} • ${item.issueDate}',
-                style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                style: TextStyle(fontSize: 12, color: context.subText),
               ),
               const SizedBox(height: 6),
               Row(
@@ -321,8 +329,8 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                         const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
                       color: isEarned
-                          ? Colors.green.withOpacity(0.1)
-                          : Colors.orange.withOpacity(0.1),
+                          ? Colors.green.withValues(alpha: 0.15)
+                          : Colors.orange.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
@@ -331,8 +339,8 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
                         color: isEarned
-                            ? Colors.green.shade800
-                            : Colors.orange.shade900,
+                            ? Colors.green.shade600
+                            : Colors.orange.shade700,
                       ),
                     ),
                   ),
@@ -341,12 +349,12 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                     padding:
                         const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: Colors.grey[100],
+                      color: context.softBg,
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
                       item.isInternalApp ? 'In-App' : 'External Org',
-                      style: TextStyle(fontSize: 10, color: Colors.grey[700]),
+                      style: TextStyle(fontSize: 10, color: context.subText),
                     ),
                   ),
                 ],
@@ -354,10 +362,9 @@ class _CertificatesScreenState extends State<CertificatesScreen>
             ],
           ),
         ),
-        trailing: const Icon(Icons.arrow_forward_ios_rounded,
-            size: 16, color: Colors.grey),
+        trailing: Icon(Icons.arrow_forward_ios_rounded,
+            size: 16, color: context.subText),
         onTap: () {
-          // Check status before opening details
           if (isEarned) {
             _showFormalCertificateModal(item);
           } else {
@@ -368,10 +375,32 @@ class _CertificatesScreenState extends State<CertificatesScreen>
     );
   }
 
+  Widget _infoRow(BuildContext ctx, String label, String value,
+      {Color? valueColor}) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: TextStyle(fontSize: 12, color: ctx.subText)),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: valueColor ?? ctx.mainText,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   // Modal for pending certificates
   void _showPendingDetailsModal(CertificateModel item) {
     showModalBottomSheet(
       context: context,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -386,60 +415,36 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                 Icon(Icons.hourglass_bottom_rounded,
                     color: Colors.orange.shade800, size: 28),
                 const SizedBox(width: 10),
-                const Text(
+                Text(
                   'Credential Review In Progress',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: ctx.mainText,
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 12),
             Text(
               'Your document submission for "${item.title}" from ${item.organization} is under evaluation.',
-              style: TextStyle(fontSize: 13, color: Colors.grey[700], height: 1.3),
+              style: TextStyle(fontSize: 13, color: ctx.subText, height: 1.3),
             ),
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.grey[100],
+                color: ctx.softBg,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Column(
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Submission ID:',
-                          style: TextStyle(fontSize: 12, color: Colors.grey)),
-                      Text(item.credentialId,
-                          style: const TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.bold)),
-                    ],
-                  ),
+                  _infoRow(ctx, 'Submission ID:', item.credentialId),
                   const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Role / Context:',
-                          style: TextStyle(fontSize: 12, color: Colors.grey)),
-                      Text(item.roleOrContext,
-                          style: const TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.bold)),
-                    ],
-                  ),
+                  _infoRow(ctx, 'Role / Context:', item.roleOrContext),
                   const SizedBox(height: 8),
-                  const Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('Expected Review Time:',
-                          style: TextStyle(fontSize: 12, color: Colors.grey)),
-                      Text('24 - 48 Hours',
-                          style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.orange)),
-                    ],
-                  ),
+                  _infoRow(ctx, 'Expected Review Time:', '24 - 48 Hours',
+                      valueColor: Colors.orange),
                 ],
               ),
             ),
@@ -464,11 +469,16 @@ class _CertificatesScreenState extends State<CertificatesScreen>
     );
   }
 
-  // Modal to show the full certificate design
+  // Modal to show the full certificate design.
+  // The certificate itself stays white like a paper document in both themes.
   void _showFormalCertificateModal(CertificateModel item) {
+    final studentName =
+        FirebaseAuth.instance.currentUser?.displayName ?? 'Student';
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -482,7 +492,7 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.grey[300],
+                  color: ctx.subText,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -520,9 +530,9 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                     const Text('This official record certifies that',
                         style: TextStyle(fontSize: 12, color: Colors.black54)),
                     const SizedBox(height: 6),
-                    const Text(
-                      'Tahani Hamid',
-                      style: TextStyle(
+                    Text(
+                      studentName,
+                      style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
                         color: brandColor,
@@ -540,7 +550,7 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: Colors.grey[100],
+                        color: Colors.grey.shade100,
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
@@ -548,14 +558,15 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                         style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: Colors.grey[800]),
+                            color: Colors.grey.shade800),
                       ),
                     ),
                     const SizedBox(height: 12),
                     Text(
                       'Organization / Issuer: ${item.organization}\nDate Issued: ${item.issueDate}',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+                      style:
+                          TextStyle(fontSize: 11, color: Colors.grey.shade600),
                     ),
                     const SizedBox(height: 20),
                     Row(
@@ -600,7 +611,9 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                             Text(
                               item.credentialId,
                               style: const TextStyle(
-                                  fontSize: 9, fontWeight: FontWeight.bold),
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.black87),
                             ),
                           ],
                         ),
@@ -617,11 +630,12 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                       icon: const Icon(Icons.share_outlined, size: 18),
                       label: const Text('Share'),
                       onPressed: () {
+                        final messenger = ScaffoldMessenger.of(context);
                         Navigator.pop(ctx);
-                        ScaffoldMessenger.of(context).showSnackBar(
+                        messenger.showSnackBar(
                           const SnackBar(
                               content:
-                                  Text('Credential link copied to clipboard!')),
+                                  Text('Sharing will be available soon.')),
                         );
                       },
                     ),
@@ -636,11 +650,12 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                         foregroundColor: Colors.white,
                       ),
                       onPressed: () {
+                        final messenger = ScaffoldMessenger.of(context);
                         Navigator.pop(ctx);
-                        ScaffoldMessenger.of(context).showSnackBar(
+                        messenger.showSnackBar(
                           const SnackBar(
                               content:
-                                  Text('Downloading formal certificate PDF...')),
+                                  Text('PDF download will be available soon.')),
                         );
                       },
                     ),

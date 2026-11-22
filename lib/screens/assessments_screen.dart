@@ -77,23 +77,23 @@ class AssessmentsScreen extends StatelessWidget {
     ];
 
     return Scaffold(
-      backgroundColor: backgroundColor,
+      backgroundColor: context.appBg,
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: brandColor.withOpacity(0.08),
+              color: brandColor.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: brandColor.withOpacity(0.2)),
+              border: Border.all(color: brandColor.withValues(alpha: 0.2)),
             ),
             child: Row(
               children: [
-                CircleAvatar(
+                const CircleAvatar(
                   backgroundColor: brandColor,
                   radius: 24,
-                  child: const Icon(
+                  child: Icon(
                     Icons.school_rounded,
                     color: Colors.white,
                     size: 26,
@@ -109,16 +109,14 @@ class AssessmentsScreen extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
-                          color: textColor,
+                          color: context.mainText,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         'Discover your strengths, earn verified skill badges, or register for accredited institute credentials.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: subtextColor,
-                        ),
+                        style:
+                            TextStyle(fontSize: 12, color: context.subText),
                       ),
                     ],
                   ),
@@ -132,32 +130,35 @@ class AssessmentsScreen extends StatelessWidget {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: textColor,
+              color: context.mainText,
             ),
           ),
           const SizedBox(height: 12),
           ...tracks.map((track) => Padding(
                 padding: const EdgeInsets.only(bottom: 14),
-                child: _buildTrackCard(track),
+                child: _buildTrackCard(context, track),
               )),
         ],
       ),
     );
   }
 
-  Widget _buildTrackCard(_AssessmentTrack track) {
+  Widget _buildTrackCard(BuildContext context, _AssessmentTrack track) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: cardColor,
+        color: context.cardBg,
         borderRadius: BorderRadius.circular(16),
-        boxShadow: const [
-          BoxShadow(
-            color: Colors.black12,
-            blurRadius: 4,
-            offset: Offset(0, 2),
-          ),
-        ],
+        border: context.isDarkTheme ? Border.all(color: Colors.white12) : null,
+        boxShadow: context.isDarkTheme
+            ? null
+            : const [
+                BoxShadow(
+                  color: Colors.black12,
+                  blurRadius: 4,
+                  offset: Offset(0, 2),
+                ),
+              ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -169,7 +170,7 @@ class AssessmentsScreen extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: track.badgeColor.withOpacity(0.15),
+                  color: track.badgeColor.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -190,13 +191,13 @@ class AssessmentsScreen extends StatelessWidget {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: textColor,
+              color: context.mainText,
             ),
           ),
           const SizedBox(height: 6),
           Text(
             track.subtitle,
-            style: TextStyle(fontSize: 13, color: subtextColor, height: 1.3),
+            style: TextStyle(fontSize: 13, color: context.subText, height: 1.3),
           ),
           const SizedBox(height: 12),
           Wrap(
@@ -207,12 +208,12 @@ class AssessmentsScreen extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: backgroundColor,
+                  color: context.softBg,
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
                   d,
-                  style: TextStyle(fontSize: 11, color: subtextColor),
+                  style: TextStyle(fontSize: 11, color: context.subText),
                 ),
               );
             }).toList(),
@@ -248,7 +249,7 @@ class AssessmentsScreen extends StatelessWidget {
   void _showGuidanceModal(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: cardColor,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -263,37 +264,37 @@ class AssessmentsScreen extends StatelessWidget {
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: textColor,
+                color: ctx.mainText,
               ),
             ),
             const SizedBox(height: 8),
             Text(
               'Select a diagnostic track to discover your strongest skills and receive a curated action plan.',
-              style: TextStyle(fontSize: 13, color: subtextColor),
+              style: TextStyle(fontSize: 13, color: ctx.subText),
             ),
             const SizedBox(height: 14),
             ListTile(
               leading: const Icon(Icons.psychology_outlined,
                   color: Colors.deepPurple),
               title: Text('Career Readiness & Soft Skills Discovery',
-                  style: TextStyle(color: textColor)),
+                  style: TextStyle(color: ctx.mainText)),
               subtitle: Text(
                   'Find your workplace strengths & areas to improve',
-                  style: TextStyle(color: subtextColor)),
+                  style: TextStyle(color: ctx.subText)),
               trailing: Icon(Icons.arrow_forward_ios_rounded,
-                  size: 16, color: subtextColor),
+                  size: 16, color: ctx.subText),
               onTap: () => Navigator.pop(ctx),
             ),
             ListTile(
               leading:
                   const Icon(Icons.hub_outlined, color: Colors.deepPurple),
               title: Text('Role & Path Compatibility Test',
-                  style: TextStyle(color: textColor)),
+                  style: TextStyle(color: ctx.mainText)),
               subtitle: Text(
                   'Discover which roles best match your current skillset',
-                  style: TextStyle(color: subtextColor)),
+                  style: TextStyle(color: ctx.subText)),
               trailing: Icon(Icons.arrow_forward_ios_rounded,
-                  size: 16, color: subtextColor),
+                  size: 16, color: ctx.subText),
               onTap: () => Navigator.pop(ctx),
             ),
           ],
@@ -305,7 +306,7 @@ class AssessmentsScreen extends StatelessWidget {
   void _showSkillTestModal(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: cardColor,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -320,7 +321,7 @@ class AssessmentsScreen extends StatelessWidget {
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: textColor,
+                color: ctx.mainText,
               ),
             ),
             const SizedBox(height: 12),
@@ -328,22 +329,22 @@ class AssessmentsScreen extends StatelessWidget {
               leading: const Icon(Icons.workspace_premium_outlined,
                   color: Colors.green),
               title: Text('Professional Communication & Presentation',
-                  style: TextStyle(color: textColor)),
+                  style: TextStyle(color: ctx.mainText)),
               subtitle: Text('20 Questions • Passing Score: 75%',
-                  style: TextStyle(color: subtextColor)),
+                  style: TextStyle(color: ctx.subText)),
               trailing: Icon(Icons.arrow_forward_ios_rounded,
-                  size: 16, color: subtextColor),
+                  size: 16, color: ctx.subText),
               onTap: () => Navigator.pop(ctx),
             ),
             ListTile(
               leading: const Icon(Icons.workspace_premium_outlined,
                   color: Colors.green),
               title: Text('Teamwork & Leadership Dynamics',
-                  style: TextStyle(color: textColor)),
+                  style: TextStyle(color: ctx.mainText)),
               subtitle: Text('20 Questions • Passing Score: 75%',
-                  style: TextStyle(color: subtextColor)),
+                  style: TextStyle(color: ctx.subText)),
               trailing: Icon(Icons.arrow_forward_ios_rounded,
-                  size: 16, color: subtextColor),
+                  size: 16, color: ctx.subText),
               onTap: () => Navigator.pop(ctx),
             ),
           ],
@@ -355,7 +356,7 @@ class AssessmentsScreen extends StatelessWidget {
   void _showInstituteRegistrationModal(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: cardColor,
+      backgroundColor: context.cardBg,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -376,7 +377,7 @@ class AssessmentsScreen extends StatelessWidget {
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: textColor,
+                color: ctx.mainText,
               ),
             ),
             const SizedBox(height: 12),
@@ -413,7 +414,7 @@ class AssessmentsScreen extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 6),
       elevation: 0,
-      color: backgroundColor,
+      color: ctx.softBg,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: ListTile(
         title: Text(
@@ -421,22 +422,24 @@ class AssessmentsScreen extends StatelessWidget {
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.bold,
-            color: textColor,
+            color: ctx.mainText,
           ),
         ),
         subtitle: Text(
           '$institute • Fee: $fee',
-          style: TextStyle(fontSize: 12, color: subtextColor),
+          style: TextStyle(fontSize: 12, color: ctx.subText),
         ),
         trailing: ElevatedButton(
           onPressed: () {
+            // Grab the messenger first, then close the sheet
+            final messenger = ScaffoldMessenger.of(ctx);
             Navigator.pop(ctx);
-            ScaffoldMessenger.of(ctx).showSnackBar(
-               SnackBar(
+            messenger.showSnackBar(
+              const SnackBar(
                 content: Text(
-                  'Application submitted! You will receive the exam schedule and details via email within 24 hours.',
+                  'Application submitted! You will receive the exam schedule and details within 24 hours.',
                 ),
-                backgroundColor: brandColorLight,
+                backgroundColor: brandColor,
                 duration: Duration(seconds: 4),
               ),
             );
