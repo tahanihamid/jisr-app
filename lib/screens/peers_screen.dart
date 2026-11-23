@@ -1,27 +1,11 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../data/demo_peers.dart';
+import '../models/peer.dart';
 import '../theme/colors.dart';
-
-class Peer {
-  final String name;
-  final String major;
-  final String year;
-  final String email;
-  final String phone;
-  final String bio;
-  final String avatar;
-  final List<String> skills;
-
-  const Peer({
-    required this.name,
-    required this.major,
-    required this.year,
-    required this.email,
-    required this.phone,
-    required this.bio,
-    required this.avatar,
-    required this.skills,
-  });
-}
+import '../widgets/peer_avatar.dart';
+import '../widgets/skill_picker.dart';
 
 class PeersScreen extends StatefulWidget {
   const PeersScreen({super.key});
@@ -31,224 +15,234 @@ class PeersScreen extends StatefulWidget {
 }
 
 class _PeersScreenState extends State<PeersScreen> {
-  final List<String> _filters = [
-    'All Topics',
-    'Flutter & Dart',
-    'Machine Learning',
-    'Cyber Security',
-    'Backend & APIs',
-    'UI/UX Design',
-  ];
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _query = '';
+  String? _skillFilter; // the skill I want to learn
 
-  late String _selectedFilter;
-
-  final List<Peer> _peers = const [
-    Peer(
-      name: 'Shahad Ahmed',
-      major: 'Software Engineering',
-      year: 'Senior (Year 4)',
-      email: 'shahad.ahmed@jisr.edu',
-      phone: '+90 532 445 9812',
-      bio: 'Focused on cross-platform mobile apps and clean architecture.',
-      avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150',
-      skills: ['Flutter & Dart', 'UI/UX Design'],
-    ),
-    Peer(
-      name: 'Volkan Demir',
-      major: 'Computer Engineering',
-      year: 'Junior (Year 3)',
-      email: 'volkan.demir@jisr.edu',
-      phone: '+90 505 881 0934',
-      bio: 'Working on deep learning projects, NLP, and model optimization.',
-      avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
-      skills: ['Machine Learning', 'Backend & APIs'],
-    ),
-    Peer(
-      name: 'Safa Mansour',
-      major: 'Software Engineering',
-      year: 'Senior (Year 4)',
-      email: 'safa.mansour@jisr.edu',
-      phone: '+90 544 239 7711',
-      bio: 'Interested in cloud infrastructure security and vulnerability testing.',
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
-      skills: ['Cyber Security', 'Backend & APIs'],
-    ),
-    Peer(
-      name: 'Omar Faruk',
-      major: 'Information Systems',
-      year: 'Sophomore (Year 2)',
-      email: 'omar.faruk@jisr.edu',
-      phone: '+90 555 912 4408',
-      bio: 'Building relational database schemas and REST endpoints.',
-      avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150',
-      skills: ['Backend & APIs'],
-    ),
-    Peer(
-      name: 'Nour Al-Huda',
-      major: 'Software Engineering',
-      year: 'Junior (Year 3)',
-      email: 'nour.alhuda@jisr.edu',
-      phone: '+90 538 672 1940',
-      bio: 'UI/UX enthusiast focusing on wireframing and design systems.',
-      avatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150',
-      skills: ['UI/UX Design', 'Flutter & Dart'],
-    ),
-  ];
+  // Real students who registered in the app (live from Firestore)
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _usersStream =
+      FirebaseFirestore.instance.collection('users').snapshots();
 
   @override
-  void initState() {
-    super.initState();
-    _selectedFilter = _filters[0];
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  bool _matches(Peer p) {
+    final q = _query.trim().toLowerCase();
+    final f = _skillFilter?.toLowerCase();
+    final skillOk = f == null || p.teaches.any((s) => s.toLowerCase() == f);
+    final queryOk = q.isEmpty ||
+        p.name.toLowerCase().contains(q) ||
+        p.major.toLowerCase().contains(q) ||
+        p.teaches.any((s) => s.toLowerCase().contains(q));
+    return skillOk && queryOk;
   }
 
   @override
   Widget build(BuildContext context) {
-    final filteredList = _selectedFilter == 'All Topics'
-        ? _peers
-        : _peers.where((p) => p.skills.contains(_selectedFilter)).toList();
+    final uid = FirebaseAuth.instance.currentUser?.uid;
 
     return Scaffold(
-      backgroundColor: Colors.grey[50],
-      appBar: AppBar(
-        title: const Text(
-          'Peers Network',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black87,
-        elevation: 1,
-      ),
-      body: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            color: Colors.white,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: Colors.grey[100],
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey.shade300),
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  value: _selectedFilter,
-                  isExpanded: true,
-                  icon: Icon(Icons.keyboard_arrow_down, color: brandColor),
-                  items: _filters.map((filter) {
-                    return DropdownMenuItem(
-                      value: filter,
-                      child: Text(
-                        filter,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
+      backgroundColor: context.appBg,
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: _usersStream,
+        builder: (context, snap) {
+          // Split the documents: my own profile vs. other real students
+          Map<String, dynamic>? me;
+          final real = <Peer>[];
+          for (final d in snap.data?.docs ?? const []) {
+            if (d.id == uid) {
+              me = d.data();
+            } else if (((d.data()['fullName'] ?? '') as String).isNotEmpty) {
+              real.add(Peer.fromUserDoc(d.id, d.data()));
+            }
+          }
+          final myMajor = me?['major'] as String?;
+          final myGoals = List<String>.from(me?['wantToLearn'] ?? const []);
+
+          // Real students first, then sample students.
+          // Same major first inside each group.
+          int score(Peer p) =>
+              (p.isDemo ? 2 : 0) + (p.major == myMajor ? 0 : 1);
+          final peers = [...real, ...kDemoPeers].where(_matches).toList()
+            ..sort((a, b) => score(a).compareTo(score(b)));
+
+          return Column(
+            children: [
+              _header(context, myMajor, myGoals, peers.length),
+              Expanded(
+                child: peers.isEmpty
+                    ? Center(
+                        child: Text(
+                          'No students found. Try another skill or search.',
+                          style: TextStyle(color: context.subText),
                         ),
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                        itemCount: peers.length,
+                        itemBuilder: (context, i) {
+                          final p = peers[i];
+                          final same = p.major == myMajor;
+                          return _PeerCard(
+                            peer: p,
+                            filter: _skillFilter,
+                            sameMajor: same,
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => PeerDetailScreen(
+                                  peer: p,
+                                  sameMajor: same,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                    );
-                  }).toList(),
-                  onChanged: (val) {
-                    if (val != null) {
-                      setState(() => _selectedFilter = val);
-                    }
-                  },
-                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _header(
+    BuildContext context,
+    String? myMajor,
+    List<String> myGoals,
+    int count,
+  ) {
+    final borderColor =
+        context.isDarkTheme ? Colors.white24 : Colors.grey.shade300;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Search by name, major or skill
+          TextField(
+            controller: _searchCtrl,
+            onChanged: (v) => setState(() => _query = v),
+            style: TextStyle(color: context.mainText),
+            decoration: InputDecoration(
+              hintText: 'Search by name, major or skill...',
+              hintStyle: TextStyle(color: context.subText),
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () {
+                        _searchCtrl.clear();
+                        setState(() => _query = '');
+                      },
+                    ),
+              filled: true,
+              fillColor: context.softBg,
+              contentPadding: const EdgeInsets.symmetric(vertical: 10),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide.none,
               ),
             ),
           ),
-          Expanded(
-            child: filteredList.isEmpty
-                ? Center(
+          const SizedBox(height: 10),
+          // "I want to learn" button: opens the skills list
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.school_outlined, size: 20),
+                  label: Align(
+                    alignment: Alignment.centerLeft,
                     child: Text(
-                      'No peers found for this topic.',
-                      style: TextStyle(color: Colors.grey[600]),
+                      _skillFilter ?? 'I want to learn...',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: _skillFilter == null
+                            ? context.subText
+                            : context.mainText,
+                        fontWeight: _skillFilter == null
+                            ? FontWeight.normal
+                            : FontWeight.w600,
+                      ),
                     ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: filteredList.length,
-                    itemBuilder: (context, index) {
-                      final item = filteredList[index];
-                      return Card(
-                        elevation: 1,
-                        margin: const EdgeInsets.only(bottom: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => PeerDetailScreen(peer: item),
-                              ),
-                            );
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Row(
-                              children: [
-                                CircleAvatar(
-                                  radius: 28,
-                                  backgroundImage: NetworkImage(item.avatar),
-                                  backgroundColor: brandColor.withOpacity(0.1),
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        item.name,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 16,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        '${item.major} • ${item.year}',
-                                        style: TextStyle(
-                                          color: Colors.grey[600],
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Wrap(
-                                        spacing: 6,
-                                        children: item.skills.map((skill) {
-                                          return Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 8,
-                                              vertical: 3,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: brandColor.withOpacity(0.08),
-                                              borderRadius: BorderRadius.circular(6),
-                                            ),
-                                            child: Text(
-                                              skill,
-                                              style: TextStyle(
-                                                fontSize: 10,
-                                                color: brandColor,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                          );
-                                        }).toList(),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const Icon(Icons.chevron_right, size: 20, color: Colors.grey),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    },
                   ),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(46),
+                    foregroundColor: brandColor,
+                    side: BorderSide(
+                      color: _skillFilter == null ? borderColor : brandColor,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  onPressed: () async {
+                    final s = await showSkillPicker(
+                      context,
+                      title: 'What do you want to learn?',
+                      myMajor: myMajor,
+                    );
+                    if (!mounted) return;
+                    if (s != null) setState(() => _skillFilter = s);
+                  },
+                ),
+              ),
+              if (_skillFilter != null)
+                IconButton(
+                  tooltip: 'Clear',
+                  icon: const Icon(Icons.close),
+                  onPressed: () => setState(() => _skillFilter = null),
+                ),
+            ],
+          ),
+          // Shortcuts: the skills I saved in my profile as goals
+          if (myGoals.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 34,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Text(
+                        'My goals:',
+                        style:
+                            TextStyle(fontSize: 12, color: context.subText),
+                      ),
+                    ),
+                  ),
+                  ...myGoals.map(
+                    (g) => Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ActionChip(
+                        label: Text(g, style: const TextStyle(fontSize: 12)),
+                        onPressed: () => setState(() => _skillFilter = g),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Text(
+            _skillFilter == null
+                ? '$count students'
+                : '$count students can teach $_skillFilter',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: context.subText,
+            ),
           ),
         ],
       ),
@@ -256,67 +250,284 @@ class _PeersScreenState extends State<PeersScreen> {
   }
 }
 
+class _PeerCard extends StatelessWidget {
+  final Peer peer;
+  final String? filter;
+  final bool sameMajor;
+  final VoidCallback onTap;
+
+  const _PeerCard({
+    required this.peer,
+    required this.filter,
+    required this.sameMajor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final f = filter?.toLowerCase();
+
+    // Put the skill I searched for first
+    final teaches = [...peer.teaches];
+    if (f != null) {
+      teaches.sort((a, b) {
+        final ma = a.toLowerCase() == f ? 0 : 1;
+        final mb = b.toLowerCase() == f ? 0 : 1;
+        return ma.compareTo(mb);
+      });
+    }
+    final shown = teaches.take(4).toList();
+    final extra = teaches.length - shown.length;
+
+    return Card(
+      elevation: 1,
+      color: context.cardBg,
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              PeerAvatar(peer: peer, radius: 26),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      peer.name,
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                        color: context.mainText,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${peer.major} • Year ${peer.year}',
+                      style: TextStyle(color: context.subText, fontSize: 12),
+                    ),
+                    if (sameMajor) ...[
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Same major as you',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: brandColor,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        ...shown.map((s) => _skillChip(
+                              s,
+                              highlight: f != null && s.toLowerCase() == f,
+                            )),
+                        if (extra > 0)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              '+$extra',
+                              style: TextStyle(
+                                  fontSize: 11, color: context.subText),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, size: 20, color: context.subText),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _skillChip(String skill, {bool highlight = false}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: highlight ? brandColor : brandColor.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        skill,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+          color: highlight ? Colors.white : brandColor,
+        ),
+      ),
+    );
+  }
+}
+
 class PeerDetailScreen extends StatelessWidget {
   final Peer peer;
+  final bool sameMajor;
 
-  const PeerDetailScreen({super.key, required this.peer});
+  const PeerDetailScreen({
+    super.key,
+    required this.peer,
+    required this.sameMajor,
+  });
+
+  Widget _skillsSection(
+      BuildContext context, String title, IconData icon, List<String> skills) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 18, color: brandColor),
+              const SizedBox(width: 8),
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: context.mainText,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (skills.isEmpty)
+            Text('Nothing added yet.',
+                style: TextStyle(fontSize: 13, color: context.subText))
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: skills
+                  .map(
+                    (s) => Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: brandColor.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        s,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: brandColor,
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: Text(peer.name),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black87,
-        elevation: 0,
-      ),
+      backgroundColor: context.appBg,
+      appBar: AppBar(title: Text(peer.name)),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            CircleAvatar(
-              radius: 46,
-              backgroundImage: NetworkImage(peer.avatar),
-            ),
+            Center(child: PeerAvatar(peer: peer, radius: 50)),
             const SizedBox(height: 12),
-            Text(
-              peer.name,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            Center(
+              child: Text(
+                peer.name,
+                style: TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.bold,
+                  color: context.mainText,
+                ),
+              ),
             ),
             const SizedBox(height: 4),
-            Text(
-              '${peer.major} - ${peer.year}',
-              style: TextStyle(color: Colors.grey[600], fontSize: 14),
-            ),
-            const SizedBox(height: 20),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Colors.grey[50],
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey.shade200),
-              ),
+            Center(
               child: Text(
-                peer.bio,
-                style: const TextStyle(fontSize: 13, height: 1.4),
-                textAlign: TextAlign.center,
+                '${peer.major} • Year ${peer.year}',
+                style: TextStyle(color: context.subText, fontSize: 14),
               ),
             ),
-            const SizedBox(height: 20),
-            ListTile(
-              leading: Icon(Icons.email_outlined, color: brandColor),
-              title: const Text('Email', style: TextStyle(fontSize: 12, color: Colors.grey)),
-              subtitle: Text(peer.email, style: const TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+            Center(
+              child: Text(
+                sameMajor ? 'Same major as you' : 'Different major',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: sameMajor ? brandColor : context.subText,
+                ),
+              ),
             ),
-            const Divider(),
-            ListTile(
-              leading: Icon(Icons.phone_outlined, color: brandColor),
-              title: const Text('Phone Number', style: TextStyle(fontSize: 12, color: Colors.grey)),
-              subtitle: Text(peer.phone, style: const TextStyle(fontWeight: FontWeight.w600)),
-            ),
-            const SizedBox(height: 30),
+            if (peer.bio.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: context.softBg,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  peer.bio,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 13, height: 1.4, color: context.mainText),
+                ),
+              ),
+            ],
+            _skillsSection(
+                context, 'Can teach', Icons.lightbulb_outline, peer.teaches),
+            _skillsSection(context, 'Wants to learn', Icons.menu_book_outlined,
+                peer.learns),
+            if (peer.isDemo) ...[
+              const SizedBox(height: 22),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.email_outlined, color: brandColor),
+                title: Text('Email',
+                    style: TextStyle(fontSize: 12, color: context.subText)),
+                subtitle: Text(
+                  peer.email ?? '',
+                  style: TextStyle(
+                      fontWeight: FontWeight.w600, color: context.mainText),
+                ),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.phone_outlined, color: brandColor),
+                title: Text('Phone',
+                    style: TextStyle(fontSize: 12, color: context.subText)),
+                subtitle: Text(
+                  peer.phone ?? '',
+                  style: TextStyle(
+                      fontWeight: FontWeight.w600, color: context.mainText),
+                ),
+              ),
+              Text(
+                'Sample profile for demonstration.',
+                style: TextStyle(fontSize: 11, color: context.subText),
+              ),
+            ],
+            const SizedBox(height: 26),
             SizedBox(
               width: double.infinity,
               height: 48,
@@ -330,11 +541,13 @@ class PeerDetailScreen extends StatelessWidget {
                   );
                 },
                 icon: const Icon(Icons.chat_bubble_outline),
-                label: const Text('Message', style: TextStyle(fontWeight: FontWeight.bold)),
+                label: const Text('Message in Jisr',
+                    style: TextStyle(fontWeight: FontWeight.bold)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: brandColor,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
                   elevation: 0,
                 ),
               ),
@@ -367,7 +580,9 @@ class _ChatScreenState extends State<ChatScreen> {
   final ScrollController _scrollController = ScrollController();
 
   final List<_ChatMessage> _messages = [
-    _ChatMessage(text: 'Hey! Saw your profile on Jisr, are you open to collaborate?', isMe: false),
+    _ChatMessage(
+        text: 'Hey! Saw your profile on Jisr, are you open to collaborate?',
+        isMe: false),
   ];
 
   @override
@@ -401,12 +616,8 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.peerName),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black87,
-        elevation: 1,
-      ),
+      backgroundColor: context.appBg,
+      appBar: AppBar(title: Text(widget.peerName)),
       body: Column(
         children: [
           Expanded(
@@ -417,12 +628,14 @@ class _ChatScreenState extends State<ChatScreen> {
               itemBuilder: (context, index) {
                 final msg = _messages[index];
                 return Align(
-                  alignment: msg.isMe ? Alignment.centerRight : Alignment.centerLeft,
+                  alignment:
+                      msg.isMe ? Alignment.centerRight : Alignment.centerLeft,
                   child: Container(
                     margin: const EdgeInsets.symmetric(vertical: 4),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
-                      color: msg.isMe ? brandColor : Colors.grey[200],
+                      color: msg.isMe ? brandColor : context.softBg,
                       borderRadius: BorderRadius.only(
                         topLeft: const Radius.circular(12),
                         topRight: const Radius.circular(12),
@@ -432,7 +645,9 @@ class _ChatScreenState extends State<ChatScreen> {
                     ),
                     child: Text(
                       msg.text,
-                      style: TextStyle(color: msg.isMe ? Colors.white : Colors.black87),
+                      style: TextStyle(
+                        color: msg.isMe ? Colors.white : context.mainText,
+                      ),
                     ),
                   ),
                 );
@@ -442,7 +657,7 @@ class _ChatScreenState extends State<ChatScreen> {
           SafeArea(
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              color: Colors.white,
+              color: context.cardBg,
               child: Row(
                 children: [
                   Expanded(
@@ -451,13 +666,14 @@ class _ChatScreenState extends State<ChatScreen> {
                       textInputAction: TextInputAction.send,
                       decoration: InputDecoration(
                         hintText: 'Type a message...',
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 10),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(24),
                           borderSide: BorderSide.none,
                         ),
                         filled: true,
-                        fillColor: Colors.grey[100],
+                        fillColor: context.softBg,
                       ),
                       onSubmitted: (_) => _send(),
                     ),
@@ -467,7 +683,8 @@ class _ChatScreenState extends State<ChatScreen> {
                     backgroundColor: brandColor,
                     child: IconButton(
                       onPressed: _send,
-                      icon: const Icon(Icons.send_rounded, color: Colors.white, size: 20),
+                      icon: const Icon(Icons.send_rounded,
+                          color: Colors.white, size: 20),
                     ),
                   ),
                 ],

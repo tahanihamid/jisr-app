@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../theme/colors.dart';
+import '../widgets/skill_picker.dart';
 import 'register_screen.dart' show kMajors;
 
 class ProfileScreen extends StatelessWidget {
@@ -12,22 +13,6 @@ class ProfileScreen extends StatelessWidget {
       .instance
       .collection('users')
       .doc(FirebaseAuth.instance.currentUser!.uid);
-
-  // Quick suggestions for skills (not only programming)
-  static const _suggestions = [
-    'Public Speaking',
-    'Excel',
-    'English',
-    'Project Management',
-    'Data Analysis',
-    'Graphic Design',
-    'Marketing',
-    'Academic Writing',
-    'Leadership',
-    'Time Management',
-    'Python',
-    'Accounting',
-  ];
 
   String _initials(String name) {
     final parts =
@@ -157,6 +142,7 @@ class ProfileScreen extends StatelessWidget {
               icon: Icons.lightbulb_outline,
               field: 'canTeach',
               skills: canTeach,
+              major: major,
             ),
             const SizedBox(height: 16),
             _skillsCard(
@@ -165,6 +151,7 @@ class ProfileScreen extends StatelessWidget {
               icon: Icons.menu_book_outlined,
               field: 'wantToLearn',
               skills: wantToLearn,
+              major: major,
             ),
           ],
         );
@@ -228,6 +215,7 @@ class ProfileScreen extends StatelessWidget {
     required IconData icon,
     required String field,
     required List<String> skills,
+    required String major,
   }) {
     return _card(
       context,
@@ -251,7 +239,7 @@ class ProfileScreen extends StatelessWidget {
               IconButton(
                 tooltip: 'Add skill',
                 icon: const Icon(Icons.add_circle_outline, color: brandColor),
-                onPressed: () => _addSkill(context, field, title, skills),
+                onPressed: () => _addSkill(context, field, title, skills, major),
               ),
             ],
           ),
@@ -281,51 +269,13 @@ class ProfileScreen extends StatelessWidget {
   }
 
   Future<void> _addSkill(BuildContext context, String field, String title,
-      List<String> existing) async {
-    final controller = TextEditingController();
-    final skill = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: controller,
-                autofocus: true,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(hintText: 'Type a skill'),
-                onSubmitted: (v) => Navigator.pop(ctx, v),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: _suggestions
-                    .where((s) => !existing.contains(s))
-                    .map(
-                      (s) => ActionChip(
-                        label: Text(s, style: const TextStyle(fontSize: 12)),
-                        onPressed: () => Navigator.pop(ctx, s),
-                      ),
-                    )
-                    .toList(),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, controller.text),
-            child: const Text('Add'),
-          ),
-        ],
-      ),
+      List<String> existing, String major) async {
+    // Same skills list used in the Peers screen, so matching works
+    final skill = await showSkillPicker(
+      context,
+      title: title,
+      myMajor: major,
+      allowCustom: true,
     );
 
     final value = skill?.trim() ?? '';
