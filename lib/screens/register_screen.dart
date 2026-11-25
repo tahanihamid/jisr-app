@@ -44,6 +44,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
   final _idCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
   final _confirmCtrl = TextEditingController();
   final _auth = AuthService();
@@ -57,6 +58,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   void dispose() {
     _nameCtrl.dispose();
     _idCtrl.dispose();
+    _emailCtrl.dispose();
     _passCtrl.dispose();
     _confirmCtrl.dispose();
     super.dispose();
@@ -70,6 +72,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     try {
       await _auth.register(
         studentId: _idCtrl.text,
+        email: _emailCtrl.text,
         password: _passCtrl.text,
         fullName: _nameCtrl.text,
         major: _major!,
@@ -149,6 +152,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     if (s.isEmpty) return 'Please enter your student ID';
                     if (s.length < 5) return 'At least 5 digits';
                     if (int.tryParse(s) == null) return 'Numbers only';
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _emailCtrl,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                  decoration:
+                      _decoration('Email (for password reset)', Icons.email_outlined),
+                  validator: (v) {
+                    final s = v?.trim() ?? '';
+                    if (s.isEmpty) return 'Please enter your email';
+                    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(s)) {
+                      return 'Enter a valid email address';
+                    }
                     return null;
                   },
                 ),

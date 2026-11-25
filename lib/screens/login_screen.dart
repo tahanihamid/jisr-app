@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
+import '../theme/app_theme.dart';
 import '../theme/colors.dart';
+import 'forgot_password_screen.dart';
 import 'main_screen.dart';
 import 'register_screen.dart';
 
@@ -13,7 +15,7 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _studentIdController = TextEditingController();
+  final _idController = TextEditingController();
   final _passwordController = TextEditingController();
   final _auth = AuthService();
 
@@ -22,7 +24,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
-    _studentIdController.dispose();
+    _idController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
@@ -34,7 +36,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     try {
       await _auth.signIn(
-        studentId: _studentIdController.text,
+        idOrEmail: _idController.text,
         password: _passwordController.text,
       );
       if (!mounted) return;
@@ -70,12 +72,40 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  // Light / Dark / Auto choice, available before signing in
+  Widget _themeMenu() {
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeNotifier,
+      builder: (context, mode, _) {
+        return PopupMenuButton<ThemeMode>(
+          tooltip: 'Appearance',
+          icon: Icon(
+            mode == ThemeMode.dark
+                ? Icons.dark_mode_outlined
+                : mode == ThemeMode.light
+                    ? Icons.light_mode_outlined
+                    : Icons.brightness_auto_outlined,
+          ),
+          onSelected: ThemeController.set,
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: ThemeMode.light, child: Text('Light')),
+            PopupMenuItem(value: ThemeMode.dark, child: Text('Dark')),
+            PopupMenuItem(value: ThemeMode.system, child: Text('Auto')),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
 
     return Scaffold(
-      appBar: AppBar(elevation: 0),
+      appBar: AppBar(
+        elevation: 0,
+        actions: [_themeMenu(), const SizedBox(width: 4)],
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -96,17 +126,17 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 32),
                 TextFormField(
-                  controller: _studentIdController,
-                  keyboardType: TextInputType.number,
+                  controller: _idController,
+                  keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
                   decoration: _fieldDecoration(
-                    label: 'Student ID',
+                    label: 'Student ID or email',
                     prefixIcon: Icons.badge_outlined,
                   ),
                   validator: (value) {
                     final v = value?.trim() ?? '';
                     if (v.isEmpty) return 'Please enter your student ID';
-                    if (v.length < 5) {
+                    if (!v.contains('@') && v.length < 5) {
                       return 'Student ID must be at least 5 digits';
                     }
                     return null;
@@ -140,7 +170,18 @@ class _LoginScreenState extends State<LoginScreen> {
                     return null;
                   },
                 ),
-                const SizedBox(height: 28),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const ForgotPasswordScreen()),
+                    ),
+                    child: const Text('Forgot password?'),
+                  ),
+                ),
+                const SizedBox(height: 8),
                 SizedBox(
                   height: 50,
                   child: ElevatedButton(
@@ -171,22 +212,42 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 22),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text("Don't have an account?",
-                        style: TextStyle(color: muted)),
-                    TextButton(
-                      onPressed: () => Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const RegisterScreen()),
-                      ),
-                      child: const Text('Create one'),
+                    const Expanded(child: Divider()),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Text('New to Jisr?',
+                          style: TextStyle(fontSize: 12, color: muted)),
                     ),
+                    const Expanded(child: Divider()),
                   ],
                 ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  height: 50,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: brandColor,
+                      side: const BorderSide(color: brandColor),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const RegisterScreen()),
+                    ),
+                    child: const Text(
+                      'Create account',
+                      style:
+                          TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
               ],
             ),
           ),

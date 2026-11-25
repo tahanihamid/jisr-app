@@ -3,11 +3,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/colors.dart';
+import 'login_screen.dart';
 import 'main_screen.dart';
-import 'welcome_screen.dart';
 
-const _logoSize = 110.0;
-const _splashDuration = Duration(seconds: 2);
+const _splashDuration = Duration(seconds: 3);
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -31,7 +30,7 @@ class _SplashScreenState extends State<SplashScreen> {
     super.dispose();
   }
 
-  // Already signed in -> go straight to the app, otherwise show Welcome
+  // Already signed in -> the app, otherwise -> the sign in screen
   void _goNext() {
     if (!mounted) return;
     HapticFeedback.lightImpact();
@@ -39,7 +38,7 @@ class _SplashScreenState extends State<SplashScreen> {
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (_) => loggedIn ? const MainScreen() : const WelcomeScreen(),
+        builder: (_) => loggedIn ? const MainScreen() : const LoginScreen(),
       ),
     );
   }
@@ -47,57 +46,44 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: backgroundColor,
-      body: SafeArea(
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _buildLogo(),
-              const SizedBox(height: 24),
-              Text(
-                'JISR',
-                style: TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 4,
-                  color: brandColor,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Together, we can build the future',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: subtextColor,
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ],
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Same light tone as the logo image, so the edges blend in
+          const ColoredBox(color: Color(0xFFF2F2F2)),
+          LayoutBuilder(
+            builder: (context, c) {
+              // Phone (tall screen): fill the whole screen.
+              // Wide screen (browser): keep the full logo visible.
+              final tall = c.maxHeight >= c.maxWidth;
+              return Image.asset(
+                'assets/logo.png',
+                fit: tall ? BoxFit.cover : BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) {
+                  return const Center(
+                    child: Icon(Icons.extension_rounded,
+                        size: 80, color: brandColor),
+                  );
+                },
+              );
+            },
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLogo() {
-    return Container(
-      width: _logoSize,
-      height: _logoSize,
-      decoration: BoxDecoration(
-        color: brandColor.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Image.asset(
-        'assets/logo.png',
-        errorBuilder: (context, error, stackTrace) {
-          return const Icon(
-            Icons.extension_rounded,
-            size: 56,
-            color: brandColor,
-          );
-        },
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 48,
+            child: Text(
+              'Together, we can build the future',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                letterSpacing: 0.5,
+                color: Colors.grey.shade700,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
