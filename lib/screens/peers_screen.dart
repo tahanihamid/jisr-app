@@ -71,7 +71,7 @@ class _PeersScreenState extends State<PeersScreen> {
 
           return Column(
             children: [
-              _header(context, myMajor, myGoals, peers.length),
+              _header(context, myMajor, myGoals),
               Expanded(
                 child: peers.isEmpty
                     ? Center(
@@ -114,7 +114,6 @@ class _PeersScreenState extends State<PeersScreen> {
     BuildContext context,
     String? myMajor,
     List<String> myGoals,
-    int count,
   ) {
     final borderColor =
         context.isDarkTheme ? Colors.white24 : Colors.grey.shade300;
@@ -233,17 +232,17 @@ class _PeersScreenState extends State<PeersScreen> {
               ),
             ),
           ],
-          const SizedBox(height: 10),
-          Text(
-            _skillFilter == null
-                ? '$count students'
-                : '$count students can teach $_skillFilter',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: context.subText,
+          if (_skillFilter != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Students who can teach $_skillFilter',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: context.subText,
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );
