@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_strings.dart';
 import '../services/auth_service.dart';
 import '../theme/colors.dart';
 import 'login_screen.dart';
@@ -112,7 +113,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
 
     return Scaffold(
-      appBar: AppBar(elevation: 0),
+      appBar: AppBar(elevation: 0, actions: const [LanguageMenu()]),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -121,13 +122,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Create your account',
-                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+                Text(
+                  context.tr('create_your_account'),
+                  style: const TextStyle(
+                      fontSize: 26, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Join Jisr and start building your career from day one',
+                  context.tr('register_sub'),
                   style: TextStyle(fontSize: 14, color: muted),
                 ),
                 const SizedBox(height: 28),
@@ -136,9 +138,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   textCapitalization: TextCapitalization.words,
                   textInputAction: TextInputAction.next,
                   decoration:
-                      _decoration('Full name', Icons.person_outline),
+                      _decoration(context.tr('full_name'), Icons.person_outline),
                   validator: (v) => (v == null || v.trim().length < 3)
-                      ? 'Please enter your full name'
+                      ? context.tr('enter_full_name')
                       : null,
                 ),
                 const SizedBox(height: 16),
@@ -146,12 +148,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   controller: _idCtrl,
                   keyboardType: TextInputType.number,
                   textInputAction: TextInputAction.next,
-                  decoration: _decoration('Student ID', Icons.badge_outlined),
+                  decoration: _decoration(context.tr('student_id'), Icons.badge_outlined),
                   validator: (v) {
                     final s = v?.trim() ?? '';
-                    if (s.isEmpty) return 'Please enter your student ID';
-                    if (s.length < 5) return 'At least 5 digits';
-                    if (int.tryParse(s) == null) return 'Numbers only';
+                    if (s.isEmpty) return context.tr('enter_id');
+                    if (s.length < 5) return context.tr('at_least_5');
+                    if (int.tryParse(s) == null) return context.tr('numbers_only');
                     return null;
                   },
                 ),
@@ -161,12 +163,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
                   decoration:
-                      _decoration('Email (for password reset)', Icons.email_outlined),
+                      _decoration(context.tr('email_reset'), Icons.email_outlined),
                   validator: (v) {
                     final s = v?.trim() ?? '';
-                    if (s.isEmpty) return 'Please enter your email';
+                    if (s.isEmpty) return context.tr('enter_email');
                     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(s)) {
-                      return 'Enter a valid email address';
+                      return context.tr('valid_email');
                     }
                     return null;
                   },
@@ -175,22 +177,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 DropdownButtonFormField<String>(
                   initialValue: _major,
                   isExpanded: true,
-                  decoration: _decoration('Major', Icons.school_outlined),
+                  decoration: _decoration(context.tr('major'), Icons.school_outlined),
                   items: kMajors
                       .map((m) => DropdownMenuItem(value: m, child: Text(m)))
                       .toList(),
                   onChanged: (v) => setState(() => _major = v),
-                  validator: (v) => v == null ? 'Please select your major' : null,
+                  validator: (v) => v == null ? context.tr('select_major') : null,
                 ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<int>(
                   initialValue: _year,
                   decoration:
-                      _decoration('Academic year', Icons.calendar_today_outlined),
+                      _decoration(context.tr('academic_year'), Icons.calendar_today_outlined),
                   items: List.generate(
                     6,
                     (i) => DropdownMenuItem(
-                        value: i + 1, child: Text('Year ${i + 1}')),
+                        value: i + 1, child: Text('${context.tr('year_n')} ${i + 1}')),
                   ),
                   onChanged: (v) => setState(() => _year = v ?? 1),
                 ),
@@ -200,7 +202,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   obscureText: _obscure,
                   textInputAction: TextInputAction.next,
                   decoration: _decoration(
-                    'Password',
+                    context.tr('password'),
                     Icons.lock_outline,
                     suffix: IconButton(
                       icon: Icon(_obscure
@@ -210,7 +212,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                   ),
                   validator: (v) => (v == null || v.length < 6)
-                      ? 'At least 6 characters'
+                      ? context.tr('at_least_6')
                       : null,
                 ),
                 const SizedBox(height: 16),
@@ -220,9 +222,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   textInputAction: TextInputAction.done,
                   onFieldSubmitted: (_) => _register(),
                   decoration:
-                      _decoration('Confirm password', Icons.lock_outline),
+                      _decoration(context.tr('confirm_password'), Icons.lock_outline),
                   validator: (v) =>
-                      v != _passCtrl.text ? 'Passwords do not match' : null,
+                      v != _passCtrl.text ? context.tr('no_match') : null,
                 ),
                 const SizedBox(height: 28),
                 SizedBox(
@@ -246,9 +248,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               color: Colors.white,
                             ),
                           )
-                        : const Text(
-                            'Create account',
-                            style: TextStyle(
+                        : Text(
+                            context.tr('create_account'),
+                            style: const TextStyle(
                                 fontSize: 16, fontWeight: FontWeight.w600),
                           ),
                   ),
@@ -257,14 +259,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text('Already have an account?',
+                    Text(context.tr('have_account'),
                         style: TextStyle(color: muted)),
                     TextButton(
                       onPressed: () => Navigator.pushReplacement(
                         context,
                         MaterialPageRoute(builder: (_) => const LoginScreen()),
                       ),
-                      child: const Text('Sign in'),
+                      child: Text(context.tr('sign_in')),
                     ),
                   ],
                 ),

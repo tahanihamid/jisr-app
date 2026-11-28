@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_strings.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/colors.dart';
@@ -7,7 +8,7 @@ import 'assessments_screen.dart';
 import 'certificates_screen.dart';
 import 'peers_screen.dart';
 import 'profile_screen.dart';
-import 'welcome_screen.dart';
+import 'login_screen.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -19,12 +20,13 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   int _currentIndex = 0;
 
-  final List<String> _titles = const [
-    'Peers',
-    'AI Advisor',
-    'Assessments',
-    'Certificates',
-    'Profile',
+  // keys of the page titles (translated when shown)
+  final List<String> _titleKeys = const [
+    'peers',
+    'ai_advisor',
+    'assessments',
+    'certificates',
+    'profile',
   ];
 
   final List<Widget> _pages = const [
@@ -49,34 +51,57 @@ class _MainScreenState extends State<MainScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Appearance',
-                    style:
-                        TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  Text(
+                    context.tr('appearance'),
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 12),
                   SizedBox(
                     width: double.infinity,
                     child: SegmentedButton<ThemeMode>(
-                      segments: const [
+                      segments: [
                         ButtonSegment(
                           value: ThemeMode.light,
-                          icon: Icon(Icons.light_mode_outlined),
-                          label: Text('Light'),
+                          icon: const Icon(Icons.light_mode_outlined),
+                          label: Text(context.tr('light')),
                         ),
                         ButtonSegment(
                           value: ThemeMode.dark,
-                          icon: Icon(Icons.dark_mode_outlined),
-                          label: Text('Dark'),
+                          icon: const Icon(Icons.dark_mode_outlined),
+                          label: Text(context.tr('dark')),
                         ),
                         ButtonSegment(
                           value: ThemeMode.system,
-                          icon: Icon(Icons.phone_iphone),
-                          label: Text('Auto'),
+                          icon: const Icon(Icons.phone_iphone),
+                          label: Text(context.tr('auto')),
                         ),
                       ],
                       selected: {mode},
                       onSelectionChanged: (s) => ThemeController.set(s.first),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    context.tr('language'),
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ValueListenableBuilder<String>(
+                      valueListenable: languageNotifier,
+                      builder: (context, lang, _) => SegmentedButton<String>(
+                        showSelectedIcon: false,
+                        segments: [
+                          for (final e in kLanguages.entries)
+                            ButtonSegment(value: e.key, label: Text(e.value)),
+                        ],
+                        selected: {lang},
+                        onSelectionChanged: (s) =>
+                            LanguageController.set(s.first),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -84,7 +109,7 @@ class _MainScreenState extends State<MainScreen> {
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.logout_rounded),
-                    title: const Text('Log out'),
+                    title: Text(context.tr('log_out')),
                     onTap: () async {
                       Navigator.pop(sheetContext);
                       await AuthService().signOut();
@@ -92,7 +117,7 @@ class _MainScreenState extends State<MainScreen> {
                       Navigator.pushAndRemoveUntil(
                         this.context,
                         MaterialPageRoute(
-                            builder: (_) => const WelcomeScreen()),
+                            builder: (_) => const LoginScreen()),
                         (route) => false,
                       );
                     },
@@ -111,7 +136,7 @@ class _MainScreenState extends State<MainScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          _titles[_currentIndex],
+          context.tr(_titleKeys[_currentIndex]),
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
         centerTitle: true,
@@ -123,38 +148,42 @@ class _MainScreenState extends State<MainScreen> {
           ),
         ],
       ),
-      body: IndexedStack(index: _currentIndex, children: _pages),
+      // the key changes with the language, so every page is built again
+      body: KeyedSubtree(
+        key: ValueKey(languageNotifier.value),
+        child: IndexedStack(index: _currentIndex, children: _pages),
+      ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         onTap: (index) => setState(() => _currentIndex = index),
         type: BottomNavigationBarType.fixed,
         selectedItemColor: brandColor,
         unselectedItemColor: Theme.of(context).colorScheme.onSurfaceVariant,
-        items: const [
+        items: [
           BottomNavigationBarItem(
-            icon: Icon(Icons.people_outline),
-            activeIcon: Icon(Icons.people),
-            label: 'Peers',
+            icon: const Icon(Icons.people_outline),
+            activeIcon: const Icon(Icons.people),
+            label: context.tr('peers'),
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.auto_awesome_outlined),
-            activeIcon: Icon(Icons.auto_awesome),
-            label: 'Advisor',
+            icon: const Icon(Icons.auto_awesome_outlined),
+            activeIcon: const Icon(Icons.auto_awesome),
+            label: context.tr('nav_advisor'),
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.assignment_outlined),
-            activeIcon: Icon(Icons.assignment),
-            label: 'Tests',
+            icon: const Icon(Icons.assignment_outlined),
+            activeIcon: const Icon(Icons.assignment),
+            label: context.tr('nav_tests'),
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.workspace_premium_outlined),
-            activeIcon: Icon(Icons.workspace_premium),
-            label: 'Certificates',
+            icon: const Icon(Icons.workspace_premium_outlined),
+            activeIcon: const Icon(Icons.workspace_premium),
+            label: context.tr('certificates'),
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline),
-            activeIcon: Icon(Icons.person),
-            label: 'Profile',
+            icon: const Icon(Icons.person_outline),
+            activeIcon: const Icon(Icons.person),
+            label: context.tr('profile'),
           ),
         ],
       ),

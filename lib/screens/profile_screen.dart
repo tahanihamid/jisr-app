@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../l10n/app_strings.dart';
 import '../theme/colors.dart';
 import '../widgets/skill_picker.dart';
 import 'register_screen.dart' show kMajors;
@@ -33,7 +34,7 @@ class ProfileScreen extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Text(
-                'Could not load your profile.\n${snap.error}',
+                '${context.tr('profile_load_err')}\n${snap.error}',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: context.subText),
               ),
@@ -47,7 +48,7 @@ class ProfileScreen extends StatelessWidget {
         if (data == null) {
           return Center(
             child: Text(
-              'Profile not found. Please log out and register again.',
+              context.tr('profile_missing'),
               style: TextStyle(color: context.subText),
             ),
           );
@@ -91,14 +92,14 @@ class ProfileScreen extends StatelessWidget {
             const SizedBox(height: 4),
             Center(
               child: Text(
-                '$major • Year $year',
+                '${context.td(major)} • ${context.yearLabel(year)}',
                 style: TextStyle(fontSize: 14, color: context.subText),
               ),
             ),
             const SizedBox(height: 2),
             Center(
               child: Text(
-                'Student ID: $studentId',
+                context.trf('student_id_is', {'id': studentId}),
                 style: TextStyle(fontSize: 12, color: context.subText),
               ),
             ),
@@ -106,7 +107,7 @@ class ProfileScreen extends StatelessWidget {
             Center(
               child: TextButton.icon(
                 icon: const Icon(Icons.edit_outlined, size: 18),
-                label: const Text('Edit profile'),
+                label: Text(context.tr('edit_profile')),
                 onPressed: () => _openEdit(context, name, major, year),
               ),
             ),
@@ -117,7 +118,7 @@ class ProfileScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Academic Details',
+                    context.tr('academic_details'),
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
@@ -125,20 +126,21 @@ class ProfileScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  _detailRow(context, Icons.school_outlined, 'Major', major),
+                  _detailRow(context, Icons.school_outlined, context.tr('major'),
+                      context.td(major)),
                   const Divider(),
                   _detailRow(context, Icons.calendar_today_outlined,
-                      'Academic year', 'Year $year'),
+                      context.tr('academic_year'), context.yearLabel(year)),
                   const Divider(),
-                  _detailRow(context, Icons.badge_outlined, 'Student ID',
-                      studentId),
+                  _detailRow(context, Icons.badge_outlined,
+                      context.tr('student_id'), studentId),
                 ],
               ),
             ),
             const SizedBox(height: 16),
             _skillsCard(
               context,
-              title: 'Skills I Can Teach',
+              title: context.tr('skills_teach'),
               icon: Icons.lightbulb_outline,
               field: 'canTeach',
               skills: canTeach,
@@ -147,7 +149,7 @@ class ProfileScreen extends StatelessWidget {
             const SizedBox(height: 16),
             _skillsCard(
               context,
-              title: 'Skills I Want to Learn',
+              title: context.tr('skills_learn'),
               icon: Icons.menu_book_outlined,
               field: 'wantToLearn',
               skills: wantToLearn,
@@ -237,7 +239,7 @@ class ProfileScreen extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: 'Add skill',
+                tooltip: context.tr('add_skill'),
                 icon: const Icon(Icons.add_circle_outline, color: brandColor),
                 onPressed: () => _addSkill(context, field, title, skills, major),
               ),
@@ -246,7 +248,7 @@ class ProfileScreen extends StatelessWidget {
           const SizedBox(height: 8),
           if (skills.isEmpty)
             Text(
-              'Nothing added yet. Tap + to add.',
+              context.tr('nothing_tap'),
               style: TextStyle(color: context.subText, fontSize: 13),
             )
           else
@@ -256,7 +258,8 @@ class ProfileScreen extends StatelessWidget {
               children: skills
                   .map(
                     (s) => InputChip(
-                      label: Text(s, style: const TextStyle(fontSize: 12)),
+                      label: Text(context.td(s),
+                          style: const TextStyle(fontSize: 12)),
                       onDeleted: () =>
                           _doc.update({field: FieldValue.arrayRemove([s])}),
                     ),
@@ -283,7 +286,8 @@ class ProfileScreen extends StatelessWidget {
     if (existing.any((s) => s.toLowerCase() == value.toLowerCase())) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Skill already added')));
+            .showSnackBar(
+            SnackBar(content: Text(context.tr('skill_exists'))));
       }
       return;
     }
@@ -341,7 +345,7 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
   Future<void> _save() async {
     if (_nameCtrl.text.trim().length < 3) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter your full name')),
+        SnackBar(content: Text(context.tr('enter_full_name'))),
       );
       return;
     }
@@ -357,7 +361,7 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not save. Please try again.')),
+        SnackBar(content: Text(context.tr('save_failed'))),
       );
     }
   }
@@ -378,43 +382,45 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Edit profile',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            Text(
+              context.tr('edit_profile'),
+              style:
+                  const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
             TextField(
               controller: _nameCtrl,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                labelText: 'Full name',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: context.tr('full_name'),
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 14),
             DropdownButtonFormField<String>(
               initialValue: _major,
               isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Major',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: context.tr('major'),
+                border: const OutlineInputBorder(),
               ),
               items: majors
-                  .map((m) => DropdownMenuItem(value: m, child: Text(m)))
+                  .map((m) => DropdownMenuItem(
+                      value: m, child: Text(context.td(m))))
                   .toList(),
               onChanged: (v) => setState(() => _major = v ?? _major),
             ),
             const SizedBox(height: 14),
             DropdownButtonFormField<int>(
               initialValue: _year,
-              decoration: const InputDecoration(
-                labelText: 'Academic year',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: context.tr('academic_year'),
+                border: const OutlineInputBorder(),
               ),
               items: List.generate(
                 6,
                 (i) => DropdownMenuItem(
-                    value: i + 1, child: Text('Year ${i + 1}')),
+                    value: i + 1, child: Text(context.yearLabel(i + 1))),
               ),
               onChanged: (v) => setState(() => _year = v ?? _year),
             ),
@@ -433,7 +439,7 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                           color: Colors.white,
                         ),
                       )
-                    : const Text('Save'),
+                    : Text(context.tr('save')),
               ),
             ),
           ],

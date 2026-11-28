@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../l10n/app_strings.dart';
 import '../theme/colors.dart';
 
 class _AdvisorMessage {
   final String text;
   final bool isUser;
+  final bool isGreeting; // the greeting is written when it is shown
 
-  _AdvisorMessage({required this.text, required this.isUser});
+  _AdvisorMessage(
+      {required this.text, required this.isUser, this.isGreeting = false});
 }
 
 class AdvisorScreen extends StatefulWidget {
@@ -20,18 +24,14 @@ class _AdvisorScreenState extends State<AdvisorScreen> {
   final ScrollController _scrollController = ScrollController();
 
   final List<_AdvisorMessage> _messages = [
-    _AdvisorMessage(
-      isUser: false,
-      text:
-          'Hello Tahani! I am your AI Career Advisor. I can help you develop essential professional skills, prepare for interviews, master time management, and build strong communication.',
-    ),
+    _AdvisorMessage(isUser: false, text: '', isGreeting: true),
   ];
 
-  final List<String> _quickPrompts = [
-    'How can I improve my communication skills?',
-    'Tips for effective time management & productivity',
-    'How to build leadership & teamwork skills?',
-    'Ace job interviews and CV preparation',
+  final List<String> _quickPromptKeys = const [
+    'adv_p1',
+    'adv_p2',
+    'adv_p3',
+    'adv_p4',
   ];
 
   void _sendMessage(String text) {
@@ -57,24 +57,25 @@ class _AdvisorScreenState extends State<AdvisorScreen> {
   String _generateResponse(String input) {
     final lower = input.toLowerCase();
 
-    if (lower.contains('communication') ||
-        lower.contains('speak') ||
-        lower.contains('listen')) {
-      return 'Effective communication relies on active listening, concise messaging, and emotional intelligence. Always tailor your message to your audience and seek regular feedback.';
-    } else if (lower.contains('time') ||
-        lower.contains('productivity') ||
-        lower.contains('manage')) {
-      return 'Try techniques like time blocking or the Pomodoro technique. Prioritize tasks using the Eisenhower Matrix (urgent vs. important) and set clear daily boundaries.';
-    } else if (lower.contains('leadership') ||
-        lower.contains('team') ||
-        lower.contains('collaboration')) {
-      return 'Leadership is about empathy, clear delegation, and accountability. In team settings, focus on transparent updates, active problem solving, and appreciating peer contributions.';
-    } else if (lower.contains('interview') ||
-        lower.contains('cv') ||
-        lower.contains('job')) {
-      return 'Structure your answers using the STAR method (Situation, Task, Action, Result). Highlight both your tangible achievements and transferable soft skills like problem-solving and adaptability.';
+    // true if the text has one of these words (English, Arabic, Turkish)
+    bool has(List<String> words) => words.any(lower.contains);
+
+    if (has(['communication', 'speak', 'listen', 'تواصل', 'تحدث', 'letişim', 'konuş'])) {
+      return trNow('adv_r_comm');
+    } else if (has(['time', 'productivity', 'manage', 'وقت', 'إنتاج', 'zaman', 'verim'])) {
+      return trNow('adv_r_time');
+    } else if (has(['leadership', 'team', 'collaboration', 'قيادة', 'فريق', 'جماعي', 'liderlik', 'takım'])) {
+      return trNow('adv_r_lead');
+    } else if (has(['interview', 'cv', 'job', 'مقابل', 'سيرة', 'وظيف', 'mülakat'])) {
+      return trNow('adv_r_job');
     }
-    return 'Developing general professional competencies takes deliberate practice. Break this down into small weekly habits and observe feedback from mentors and peers.';
+    return trNow('adv_r_general');
+  }
+
+  // first word of the student's name (for the greeting)
+  String _firstName() {
+    final name = FirebaseAuth.instance.currentUser?.displayName ?? '';
+    return name.trim().split(' ').first;
   }
 
   void _scrollToBottom() {
@@ -113,9 +114,9 @@ class _AdvisorScreenState extends State<AdvisorScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Explore Core Skills & Guidance',
-                    style: TextStyle(
+                  Text(
+                    context.tr('adv_explore'),
+                    style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                       color: brandColor,
@@ -125,7 +126,8 @@ class _AdvisorScreenState extends State<AdvisorScreen> {
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
-                      children: _quickPrompts.map((prompt) {
+                      children: _quickPromptKeys.map((key) {
+                        final prompt = context.tr(key);
                         return Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: ActionChip(
@@ -155,8 +157,8 @@ class _AdvisorScreenState extends State<AdvisorScreen> {
 
                 return Align(
                   alignment: msg.isUser
-                      ? Alignment.centerRight
-                      : Alignment.centerLeft,
+                      ? AlignmentDirectional.centerEnd
+                      : AlignmentDirectional.centerStart,
                   child: Container(
                     margin: const EdgeInsets.symmetric(vertical: 6),
                     constraints: const BoxConstraints(maxWidth: 300),
@@ -184,7 +186,9 @@ class _AdvisorScreenState extends State<AdvisorScreen> {
                             ],
                     ),
                     child: Text(
-                      msg.text,
+                      msg.isGreeting
+                          ? context.trf('adv_greeting', {'name': _firstName()})
+                          : msg.text,
                       style: TextStyle(
                         color: msg.isUser ? Colors.white : context.mainText,
                         fontSize: 14,
@@ -221,7 +225,7 @@ class _AdvisorScreenState extends State<AdvisorScreen> {
                       onSubmitted: _sendMessage,
                       style: TextStyle(color: context.mainText),
                       decoration: InputDecoration(
-                        hintText: 'Ask advisor anything...',
+                        hintText: context.tr('adv_hint'),
                         hintStyle:
                             TextStyle(fontSize: 13, color: context.subText),
                         filled: true,

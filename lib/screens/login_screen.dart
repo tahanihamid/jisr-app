@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_strings.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/colors.dart';
@@ -78,7 +79,7 @@ class _LoginScreenState extends State<LoginScreen> {
       valueListenable: themeNotifier,
       builder: (context, mode, _) {
         return PopupMenuButton<ThemeMode>(
-          tooltip: 'Appearance',
+          tooltip: context.tr('appearance'),
           icon: Icon(
             mode == ThemeMode.dark
                 ? Icons.dark_mode_outlined
@@ -87,10 +88,13 @@ class _LoginScreenState extends State<LoginScreen> {
                     : Icons.brightness_auto_outlined,
           ),
           onSelected: ThemeController.set,
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: ThemeMode.light, child: Text('Light')),
-            PopupMenuItem(value: ThemeMode.dark, child: Text('Dark')),
-            PopupMenuItem(value: ThemeMode.system, child: Text('Auto')),
+          itemBuilder: (_) => [
+            PopupMenuItem(
+                value: ThemeMode.light, child: Text(context.tr('light'))),
+            PopupMenuItem(
+                value: ThemeMode.dark, child: Text(context.tr('dark'))),
+            PopupMenuItem(
+                value: ThemeMode.system, child: Text(context.tr('auto'))),
           ],
         );
       },
@@ -104,7 +108,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return Scaffold(
       appBar: AppBar(
         elevation: 0,
-        actions: [_themeMenu(), const SizedBox(width: 4)],
+        actions: [const LanguageMenu(), _themeMenu(), const SizedBox(width: 4)],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -115,13 +119,14 @@ class _LoginScreenState extends State<LoginScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: 12),
-                const Text(
-                  'Welcome Back',
-                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+                Text(
+                  context.tr('welcome_back'),
+                  style: const TextStyle(
+                      fontSize: 26, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Sign in with your student account to continue',
+                  context.tr('sign_in_sub'),
                   style: TextStyle(fontSize: 14, color: muted),
                 ),
                 const SizedBox(height: 32),
@@ -130,14 +135,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
                   decoration: _fieldDecoration(
-                    label: 'Student ID or email',
+                    label: context.tr('id_or_email'),
                     prefixIcon: Icons.badge_outlined,
                   ),
                   validator: (value) {
                     final v = value?.trim() ?? '';
-                    if (v.isEmpty) return 'Please enter your student ID';
+                    if (v.isEmpty) return context.tr('enter_id');
                     if (!v.contains('@') && v.length < 5) {
-                      return 'Student ID must be at least 5 digits';
+                      return context.tr('id_min');
                     }
                     return null;
                   },
@@ -149,7 +154,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   textInputAction: TextInputAction.done,
                   onFieldSubmitted: (_) => _handleLogin(),
                   decoration: _fieldDecoration(
-                    label: 'Password',
+                    label: context.tr('password'),
                     prefixIcon: Icons.lock_outline,
                     suffixIcon: IconButton(
                       icon: Icon(
@@ -163,22 +168,22 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   validator: (value) {
                     final v = value?.trim() ?? '';
-                    if (v.isEmpty) return 'Please enter your password';
+                    if (v.isEmpty) return context.tr('enter_password');
                     if (v.length < 6) {
-                      return 'Password must be at least 6 characters';
+                      return context.tr('password_min');
                     }
                     return null;
                   },
                 ),
                 Align(
-                  alignment: Alignment.centerRight,
+                  alignment: AlignmentDirectional.centerEnd,
                   child: TextButton(
                     onPressed: () => Navigator.push(
                       context,
                       MaterialPageRoute(
                           builder: (_) => const ForgotPasswordScreen()),
                     ),
-                    child: const Text('Forgot password?'),
+                    child: Text(context.tr('forgot_password_q')),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -203,9 +208,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               color: Colors.white,
                             ),
                           )
-                        : const Text(
-                            'Sign In',
-                            style: TextStyle(
+                        : Text(
+                            context.tr('sign_in'),
+                            style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
                             ),
@@ -218,7 +223,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     const Expanded(child: Divider()),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text('New to Jisr?',
+                      child: Text(context.tr('new_to_jisr'),
                           style: TextStyle(fontSize: 12, color: muted)),
                     ),
                     const Expanded(child: Divider()),
@@ -240,10 +245,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       MaterialPageRoute(
                           builder: (_) => const RegisterScreen()),
                     ),
-                    child: const Text(
-                      'Create account',
-                      style:
-                          TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                    child: Text(
+                      context.tr('create_account'),
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.w600),
                     ),
                   ),
                 ),

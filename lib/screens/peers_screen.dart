@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../data/demo_peers.dart';
+import '../l10n/app_strings.dart';
 import '../models/peer.dart';
 import '../theme/colors.dart';
 import '../widgets/peer_avatar.dart';
@@ -33,10 +34,13 @@ class _PeersScreenState extends State<PeersScreen> {
     final q = _query.trim().toLowerCase();
     final f = _skillFilter?.toLowerCase();
     final skillOk = f == null || p.teaches.any((s) => s.toLowerCase() == f);
+    // the search works with the English name and with the translated name
     final queryOk = q.isEmpty ||
         p.name.toLowerCase().contains(q) ||
         p.major.toLowerCase().contains(q) ||
-        p.teaches.any((s) => s.toLowerCase().contains(q));
+        tdNow(p.major).toLowerCase().contains(q) ||
+        p.teaches.any((s) =>
+            s.toLowerCase().contains(q) || tdNow(s).toLowerCase().contains(q));
     return skillOk && queryOk;
   }
 
@@ -76,7 +80,7 @@ class _PeersScreenState extends State<PeersScreen> {
                 child: peers.isEmpty
                     ? Center(
                         child: Text(
-                          'No students found. Try another skill or search.',
+                          context.tr('no_students'),
                           style: TextStyle(color: context.subText),
                         ),
                       )
@@ -129,7 +133,7 @@ class _PeersScreenState extends State<PeersScreen> {
             onChanged: (v) => setState(() => _query = v),
             style: TextStyle(color: context.mainText),
             decoration: InputDecoration(
-              hintText: 'Search by name, major or skill...',
+              hintText: context.tr('search_hint'),
               hintStyle: TextStyle(color: context.subText),
               prefixIcon: const Icon(Icons.search),
               suffixIcon: _query.isEmpty
@@ -158,9 +162,11 @@ class _PeersScreenState extends State<PeersScreen> {
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.school_outlined, size: 20),
                   label: Align(
-                    alignment: Alignment.centerLeft,
+                    alignment: AlignmentDirectional.centerStart,
                     child: Text(
-                      _skillFilter ?? 'I want to learn...',
+                      _skillFilter != null
+                          ? context.td(_skillFilter!)
+                          : context.tr('want_learn'),
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: _skillFilter == null
@@ -185,7 +191,7 @@ class _PeersScreenState extends State<PeersScreen> {
                   onPressed: () async {
                     final s = await showSkillPicker(
                       context,
-                      title: 'What do you want to learn?',
+                      title: context.tr('learn_title'),
                       myMajor: myMajor,
                     );
                     if (!mounted) return;
@@ -195,7 +201,7 @@ class _PeersScreenState extends State<PeersScreen> {
               ),
               if (_skillFilter != null)
                 IconButton(
-                  tooltip: 'Clear',
+                  tooltip: context.tr('clear'),
                   icon: const Icon(Icons.close),
                   onPressed: () => setState(() => _skillFilter = null),
                 ),
@@ -213,7 +219,7 @@ class _PeersScreenState extends State<PeersScreen> {
                     child: Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: Text(
-                        'My goals:',
+                        context.tr('my_goals'),
                         style:
                             TextStyle(fontSize: 12, color: context.subText),
                       ),
@@ -223,7 +229,8 @@ class _PeersScreenState extends State<PeersScreen> {
                     (g) => Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: ActionChip(
-                        label: Text(g, style: const TextStyle(fontSize: 12)),
+                        label: Text(context.td(g),
+            style: const TextStyle(fontSize: 12)),
                         onPressed: () => setState(() => _skillFilter = g),
                       ),
                     ),
@@ -235,7 +242,7 @@ class _PeersScreenState extends State<PeersScreen> {
           if (_skillFilter != null) ...[
             const SizedBox(height: 10),
             Text(
-              'Students who can teach $_skillFilter',
+              context.trf('who_teach', {'s': context.td(_skillFilter!)}),
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -307,14 +314,14 @@ class _PeerCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '${peer.major} • Year ${peer.year}',
+                      '${context.td(peer.major)} • ${context.yearLabel(peer.year)}',
                       style: TextStyle(color: context.subText, fontSize: 12),
                     ),
                     if (sameMajor) ...[
                       const SizedBox(height: 4),
-                      const Text(
-                        'Same major as you',
-                        style: TextStyle(
+                      Text(
+                        context.tr('same_major'),
+                        style: const TextStyle(
                           fontSize: 11,
                           color: brandColor,
                           fontWeight: FontWeight.w600,
@@ -327,6 +334,7 @@ class _PeerCard extends StatelessWidget {
                       runSpacing: 6,
                       children: [
                         ...shown.map((s) => _skillChip(
+                              context,
                               s,
                               highlight: f != null && s.toLowerCase() == f,
                             )),
@@ -352,7 +360,8 @@ class _PeerCard extends StatelessWidget {
     );
   }
 
-  Widget _skillChip(String skill, {bool highlight = false}) {
+  Widget _skillChip(BuildContext context, String skill,
+      {bool highlight = false}) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
@@ -360,7 +369,7 @@ class _PeerCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
-        skill,
+        context.td(skill),
         style: TextStyle(
           fontSize: 10,
           fontWeight: FontWeight.bold,
@@ -404,7 +413,7 @@ class PeerDetailScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           if (skills.isEmpty)
-            Text('Nothing added yet.',
+            Text(context.tr('nothing_yet'),
                 style: TextStyle(fontSize: 13, color: context.subText))
           else
             Wrap(
@@ -420,7 +429,7 @@ class PeerDetailScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        s,
+                        context.td(s),
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -461,14 +470,14 @@ class PeerDetailScreen extends StatelessWidget {
             const SizedBox(height: 4),
             Center(
               child: Text(
-                '${peer.major} • Year ${peer.year}',
+                '${context.td(peer.major)} • ${context.yearLabel(peer.year)}',
                 style: TextStyle(color: context.subText, fontSize: 14),
               ),
             ),
             const SizedBox(height: 6),
             Center(
               child: Text(
-                sameMajor ? 'Same major as you' : 'Different major',
+                sameMajor ? context.tr('same_major') : context.tr('diff_major'),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -486,7 +495,7 @@ class PeerDetailScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  peer.bio,
+                  context.td(peer.bio),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                       fontSize: 13, height: 1.4, color: context.mainText),
@@ -494,15 +503,15 @@ class PeerDetailScreen extends StatelessWidget {
               ),
             ],
             _skillsSection(
-                context, 'Can teach', Icons.lightbulb_outline, peer.teaches),
-            _skillsSection(context, 'Wants to learn', Icons.menu_book_outlined,
-                peer.learns),
+                context, context.tr('can_teach'), Icons.lightbulb_outline, peer.teaches),
+            _skillsSection(context, context.tr('wants_learn'),
+                Icons.menu_book_outlined, peer.learns),
             if (peer.isDemo) ...[
               const SizedBox(height: 22),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.email_outlined, color: brandColor),
-                title: Text('Email',
+                title: Text(context.tr('email'),
                     style: TextStyle(fontSize: 12, color: context.subText)),
                 subtitle: Text(
                   peer.email ?? '',
@@ -513,7 +522,7 @@ class PeerDetailScreen extends StatelessWidget {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.phone_outlined, color: brandColor),
-                title: Text('Phone',
+                title: Text(context.tr('phone'),
                     style: TextStyle(fontSize: 12, color: context.subText)),
                 subtitle: Text(
                   peer.phone ?? '',
@@ -522,7 +531,7 @@ class PeerDetailScreen extends StatelessWidget {
                 ),
               ),
               Text(
-                'Sample profile for demonstration.',
+                context.tr('sample_profile'),
                 style: TextStyle(fontSize: 11, color: context.subText),
               ),
             ],
@@ -540,8 +549,8 @@ class PeerDetailScreen extends StatelessWidget {
                   );
                 },
                 icon: const Icon(Icons.chat_bubble_outline),
-                label: const Text('Message in Jisr',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
+                label: Text(context.tr('message_jisr'),
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: brandColor,
                   foregroundColor: Colors.white,
@@ -580,7 +589,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   final List<_ChatMessage> _messages = [
     _ChatMessage(
-        text: 'Hey! Saw your profile on Jisr, are you open to collaborate?',
+        text: trNow('chat_hello'),
         isMe: false),
   ];
 
@@ -628,7 +637,9 @@ class _ChatScreenState extends State<ChatScreen> {
                 final msg = _messages[index];
                 return Align(
                   alignment:
-                      msg.isMe ? Alignment.centerRight : Alignment.centerLeft,
+                      msg.isMe
+                      ? AlignmentDirectional.centerEnd
+                      : AlignmentDirectional.centerStart,
                   child: Container(
                     margin: const EdgeInsets.symmetric(vertical: 4),
                     padding: const EdgeInsets.symmetric(
@@ -664,7 +675,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       controller: _controller,
                       textInputAction: TextInputAction.send,
                       decoration: InputDecoration(
-                        hintText: 'Type a message...',
+                        hintText: context.tr('type_message'),
                         contentPadding: const EdgeInsets.symmetric(
                             horizontal: 16, vertical: 10),
                         border: OutlineInputBorder(

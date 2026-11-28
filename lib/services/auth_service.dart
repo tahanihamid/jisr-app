@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../l10n/app_strings.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 
@@ -39,8 +40,7 @@ class AuthService {
 
     // Is this student ID already used?
     if (await _emailForId(id) != null) {
-      throw const AppMessage(
-          'This student ID is already registered. Try signing in.');
+      throw AppMessage(trNow('err_id_used'));
     }
 
     final cred = await _auth.createUserWithEmailAndPassword(
@@ -108,28 +108,28 @@ class AuthService {
     if (e is FirebaseAuthException) {
       switch (e.code) {
         case 'email-already-in-use':
-          return 'This email is already registered. Try signing in.';
+          return trNow('err_email_used');
         case 'invalid-email':
-          return 'Please enter a valid email address.';
+          return trNow('err_invalid_email');
         case 'invalid-credential':
         case 'wrong-password':
         case 'user-not-found':
-          return 'Wrong student ID or password. If you have no account yet, create one first.';
+          return trNow('err_wrong');
         case 'weak-password':
-          return 'Password is too weak. Use at least 6 characters.';
+          return trNow('err_weak');
         case 'network-request-failed':
-          return 'No internet connection. Please try again.';
+          return trNow('err_network');
         case 'too-many-requests':
-          return 'Too many attempts. Please wait a moment.';
+          return trNow('err_many');
       }
       return 'Auth error (${e.code}): ${e.message ?? ''}';
     }
     if (e is FirebaseException) {
       if (e.code == 'permission-denied') {
-        return 'The database rules blocked this action. Check that the latest Firestore rules are published.';
+        return trNow('err_rules');
       }
       return 'Firebase error (${e.code}): ${e.message ?? ''}';
     }
-    return 'Something went wrong. Please try again.';
+    return trNow('err_generic');
   }
 }

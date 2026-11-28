@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../l10n/app_strings.dart';
 import '../theme/colors.dart';
 
 enum CertCategory { all, experience, skills, academic, volunteering }
@@ -129,15 +130,15 @@ class _CertificatesScreenState extends State<CertificatesScreen>
   String _getCategoryTitle(CertCategory category) {
     switch (category) {
       case CertCategory.all:
-        return 'All Types';
+        return context.tr('cat_all');
       case CertCategory.experience:
-        return 'Work & Experience';
+        return context.tr('cat_exp');
       case CertCategory.skills:
-        return 'Skills & Talents';
+        return context.tr('cat_skills');
       case CertCategory.academic:
-        return 'Academic & Courses';
+        return context.tr('cat_academic');
       case CertCategory.volunteering:
-        return 'Volunteering';
+        return context.tr('cat_vol');
     }
   }
 
@@ -158,14 +159,14 @@ class _CertificatesScreenState extends State<CertificatesScreen>
               unselectedLabelColor: context.subText,
               indicatorColor: brandColor,
               indicatorWeight: 3,
-              tabs: const [
+              tabs: [
                 Tab(
-                  icon: Icon(Icons.verified_rounded, size: 20),
-                  text: 'Earned & Verified',
+                  icon: const Icon(Icons.verified_rounded, size: 20),
+                  text: context.tr('cert_tab_earned'),
                 ),
                 Tab(
-                  icon: Icon(Icons.pending_actions_rounded, size: 20),
-                  text: 'Applied & In Review',
+                  icon: const Icon(Icons.pending_actions_rounded, size: 20),
+                  text: context.tr('cert_tab_pending'),
                 ),
               ],
             ),
@@ -243,8 +244,8 @@ class _CertificatesScreenState extends State<CertificatesScreen>
             const SizedBox(height: 10),
             Text(
               status == CertStatus.earned
-                  ? 'No earned certificates in this section.'
-                  : 'No applications under review in this section.',
+                  ? context.tr('empty_earned')
+                  : context.tr('empty_pending'),
               style: TextStyle(color: context.subText, fontSize: 13),
             ),
           ],
@@ -305,7 +306,7 @@ class _CertificatesScreenState extends State<CertificatesScreen>
           ),
         ),
         title: Text(
-          item.title,
+          context.td(item.title),
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.bold,
@@ -318,7 +319,7 @@ class _CertificatesScreenState extends State<CertificatesScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${item.organization} • ${item.issueDate}',
+                '${context.td(item.organization)} • ${context.td(item.issueDate)}',
                 style: TextStyle(fontSize: 12, color: context.subText),
               ),
               const SizedBox(height: 6),
@@ -334,7 +335,9 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
-                      isEarned ? 'Verified Credential' : 'Pending Verification',
+                      isEarned
+                          ? context.tr('verified_cred')
+                          : context.tr('pending_ver'),
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
@@ -353,7 +356,9 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
-                      item.isInternalApp ? 'In-App' : 'External Org',
+                      item.isInternalApp
+                          ? context.tr('in_app')
+                          : context.tr('external_org'),
                       style: TextStyle(fontSize: 10, color: context.subText),
                     ),
                   ),
@@ -416,7 +421,7 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                     color: Colors.orange.shade800, size: 28),
                 const SizedBox(width: 10),
                 Text(
-                  'Credential Review In Progress',
+                  ctx.tr('review_title'),
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -427,7 +432,10 @@ class _CertificatesScreenState extends State<CertificatesScreen>
             ),
             const SizedBox(height: 12),
             Text(
-              'Your document submission for "${item.title}" from ${item.organization} is under evaluation.',
+              ctx.trf('review_body', {
+                't': ctx.td(item.title),
+                'o': ctx.td(item.organization),
+              }),
               style: TextStyle(fontSize: 13, color: ctx.subText, height: 1.3),
             ),
             const SizedBox(height: 16),
@@ -439,11 +447,11 @@ class _CertificatesScreenState extends State<CertificatesScreen>
               ),
               child: Column(
                 children: [
-                  _infoRow(ctx, 'Submission ID:', item.credentialId),
+                  _infoRow(ctx, ctx.tr('submission_id'), item.credentialId),
                   const SizedBox(height: 8),
-                  _infoRow(ctx, 'Role / Context:', item.roleOrContext),
+                  _infoRow(ctx, ctx.tr('role_context'), ctx.td(item.roleOrContext)),
                   const SizedBox(height: 8),
-                  _infoRow(ctx, 'Expected Review Time:', '24 - 48 Hours',
+                  _infoRow(ctx, ctx.tr('expected_review'), ctx.tr('hours_24_48'),
                       valueColor: Colors.orange),
                 ],
               ),
@@ -460,7 +468,7 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10)),
                 ),
-                child: const Text('Close'),
+                child: Text(ctx.tr('close')),
               ),
             ),
           ],
@@ -473,7 +481,8 @@ class _CertificatesScreenState extends State<CertificatesScreen>
   // The certificate itself stays white like a paper document in both themes.
   void _showFormalCertificateModal(CertificateModel item) {
     final studentName =
-        FirebaseAuth.instance.currentUser?.displayName ?? 'Student';
+        FirebaseAuth.instance.currentUser?.displayName ??
+            context.tr('student_word');
 
     showModalBottomSheet(
       context: context,
@@ -513,8 +522,8 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                             color: brandColor, size: 28),
                         Text(
                           item.category == CertCategory.experience
-                              ? 'CERTIFICATE OF EXPERIENCE'
-                              : 'OFFICIAL CREDENTIAL',
+                              ? ctx.tr('cert_of_exp')
+                              : ctx.tr('official_cred'),
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
@@ -527,8 +536,9 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                       ],
                     ),
                     const Divider(height: 24),
-                    const Text('This official record certifies that',
-                        style: TextStyle(fontSize: 12, color: Colors.black54)),
+                    Text(ctx.tr('certifies'),
+                        style: const TextStyle(
+                            fontSize: 12, color: Colors.black54)),
                     const SizedBox(height: 6),
                     Text(
                       studentName,
@@ -540,7 +550,7 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'has successfully completed\n"${item.title}"',
+                      '${ctx.tr('completed')}\n"${ctx.td(item.title)}"',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                           fontSize: 13, height: 1.35, color: Colors.black87),
@@ -554,7 +564,7 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        'Role: ${item.roleOrContext}',
+                        ctx.trf('role_is', {'r': ctx.td(item.roleOrContext)}),
                         style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -563,7 +573,10 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Organization / Issuer: ${item.organization}\nDate Issued: ${item.issueDate}',
+                      ctx.trf('issuer_line', {
+                        'o': ctx.td(item.organization),
+                        'd': ctx.td(item.issueDate),
+                      }),
                       textAlign: TextAlign.center,
                       style:
                           TextStyle(fontSize: 11, color: Colors.grey.shade600),
@@ -586,7 +599,7 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'OFFICIAL SEAL',
+                              ctx.tr('official_seal'),
                               style: TextStyle(
                                 fontSize: 9,
                                 fontWeight: FontWeight.bold,
@@ -628,14 +641,13 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.share_outlined, size: 18),
-                      label: const Text('Share'),
+                      label: Text(ctx.tr('share')),
                       onPressed: () {
                         final messenger = ScaffoldMessenger.of(context);
+                        final text = ctx.tr('share_soon');
                         Navigator.pop(ctx);
                         messenger.showSnackBar(
-                          const SnackBar(
-                              content:
-                                  Text('Sharing will be available soon.')),
+                          SnackBar(content: Text(text)),
                         );
                       },
                     ),
@@ -644,18 +656,17 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                   Expanded(
                     child: ElevatedButton.icon(
                       icon: const Icon(Icons.download_rounded, size: 18),
-                      label: const Text('Download PDF'),
+                      label: Text(ctx.tr('download_pdf')),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: brandColor,
                         foregroundColor: Colors.white,
                       ),
                       onPressed: () {
                         final messenger = ScaffoldMessenger.of(context);
+                        final text = ctx.tr('pdf_soon');
                         Navigator.pop(ctx);
                         messenger.showSnackBar(
-                          const SnackBar(
-                              content:
-                                  Text('PDF download will be available soon.')),
+                          SnackBar(content: Text(text)),
                         );
                       },
                     ),

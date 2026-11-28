@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_strings.dart';
 import '../services/auth_service.dart';
 import '../theme/colors.dart';
 
@@ -64,13 +65,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 12),
-          const Text(
-            'Forgot password?',
-            style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+          Text(
+            context.tr('forgot_password_q'),
+            style:
+                const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
           Text(
-            'Enter your student ID or email. We will send a reset link to the email you registered with.',
+            context.tr('forgot_sub'),
             style: TextStyle(fontSize: 14, color: muted, height: 1.4),
           ),
           const SizedBox(height: 28),
@@ -80,7 +82,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             textInputAction: TextInputAction.done,
             onFieldSubmitted: (_) => _send(),
             decoration: InputDecoration(
-              labelText: 'Student ID or email',
+              labelText: context.tr('id_or_email'),
               prefixIcon: const Icon(Icons.badge_outlined),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
               focusedBorder: OutlineInputBorder(
@@ -89,7 +91,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               ),
             ),
             validator: (v) =>
-                (v == null || v.trim().length < 5) ? 'Please enter your student ID or email' : null,
+                (v == null || v.trim().length < 5) ? context.tr('enter_id_or_email') : null,
           ),
           const SizedBox(height: 24),
           SizedBox(
@@ -113,10 +115,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         color: Colors.white,
                       ),
                     )
-                  : const Text(
-                      'Send reset link',
-                      style:
-                          TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  : Text(
+                      context.tr('send_reset'),
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.w600),
                     ),
             ),
           ),
@@ -132,13 +134,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         const Icon(Icons.mark_email_read_outlined,
             size: 72, color: brandColor),
         const SizedBox(height: 20),
-        const Text(
-          'Check your email',
-          style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+        Text(
+          context.tr('check_email'),
+          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 12),
         Text(
-          'If an account exists for this ID, we sent a password reset link to the email it was registered with. Check your inbox and your spam folder.',
+          context.tr('check_email_sub'),
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 14, color: muted, height: 1.5),
         ),
@@ -156,8 +158,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               ),
             ),
             onPressed: () => Navigator.pop(context),
-            child: const Text('Back to sign in',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            child: Text(context.tr('back_to_sign_in'),
+                style: const TextStyle(
+                    fontSize: 16, fontWeight: FontWeight.w600)),
           ),
         ),
       ],

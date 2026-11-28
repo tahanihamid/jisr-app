@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_strings.dart';
 import '../theme/colors.dart';
+import 'partner_exams_screen.dart';
+import 'quiz_subjects_screen.dart';
 
 class _AssessmentTrack {
   final String badgeText;
@@ -30,49 +33,52 @@ class AssessmentsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final tracks = [
       _AssessmentTrack(
-        badgeText: 'Guidance & Discovery',
+        badgeText: context.tr('guid_badge'),
         badgeColor: Colors.deepPurple,
-        title: 'Career & Skills Guidance Assistant',
-        subtitle:
-            'Personalized evaluation to analyze your strengths, identify skill gaps, and map out your ideal career track.',
+        title: context.tr('guid_title'),
+        subtitle: context.tr('guid_sub'),
         icon: Icons.explore_outlined,
-        details: const [
-          'Strengths & Gaps',
-          'Career Roadmap',
-          'Personalized Feedback'
+        details: [
+          context.tr('guid_d1'),
+          context.tr('guid_d2'),
+          context.tr('guid_d3'),
         ],
-        buttonLabel: 'Start Guidance Assessment',
+        buttonLabel: context.tr('guid_btn'),
         onTap: () => _showGuidanceModal(context),
       ),
       _AssessmentTrack(
-        badgeText: 'Jisr Verified',
+        badgeText: context.tr('verified_badge'),
         badgeColor: Colors.green,
-        title: 'Skill Assessment & Certification',
-        subtitle:
-            'Comprehensive 20-question test to evaluate your competency and grant an official completion certificate.',
+        title: context.tr('verified_title'),
+        subtitle: context.tr('verified_sub'),
         icon: Icons.verified_outlined,
-        details: const [
-          '20 Questions',
-          'Earn Certificate',
-          'Profile Verified Badge'
+        details: [
+          context.tr('verified_d1'),
+          context.tr('verified_d2'),
+          context.tr('verified_d3'),
         ],
-        buttonLabel: 'Take Assessment',
-        onTap: () => _showSkillTestModal(context),
+        buttonLabel: context.tr('verified_btn'),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const QuizSubjectsScreen()),
+        ),
       ),
       _AssessmentTrack(
-        badgeText: 'Paid Partner Exams',
+        badgeText: context.tr('paid_badge'),
         badgeColor: Colors.orange.shade800,
-        title: 'Institute & Partner Certification',
-        subtitle:
-            'Formal credentials hosted with accredited universities and institutes. Fill out registration; confirmation arrives via email within 24h.',
+        title: context.tr('paid_title'),
+        subtitle: context.tr('paid_sub'),
         icon: Icons.business_center_outlined,
-        details: const [
-          'Official Partners',
-          'From \$20 - \$50',
-          'Email Confirmation'
+        details: [
+          context.tr('paid_d1'),
+          context.tr('paid_d2'),
+          context.tr('paid_d3'),
         ],
-        buttonLabel: 'Browse Institutes & Register',
-        onTap: () => _showInstituteRegistrationModal(context),
+        buttonLabel: context.tr('paid_btn'),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const PartnerExamsScreen()),
+        ),
       ),
     ];
 
@@ -105,7 +111,7 @@ class AssessmentsScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Skills Evaluation & Testing',
+                        context.tr('skills_eval'),
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
@@ -114,7 +120,7 @@ class AssessmentsScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Discover your strengths, earn verified skill badges, or register for accredited institute credentials.',
+                        context.tr('skills_eval_sub'),
                         style:
                             TextStyle(fontSize: 12, color: context.subText),
                       ),
@@ -126,7 +132,7 @@ class AssessmentsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           Text(
-            'Testing Tracks',
+            context.tr('testing_tracks'),
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
@@ -260,7 +266,7 @@ class AssessmentsScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Skills & Career Guidance Track',
+              ctx.tr('guid_modal_title'),
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
@@ -269,17 +275,17 @@ class AssessmentsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Select a diagnostic track to discover your strongest skills and receive a curated action plan.',
+              ctx.tr('guid_modal_sub'),
               style: TextStyle(fontSize: 13, color: ctx.subText),
             ),
             const SizedBox(height: 14),
             ListTile(
               leading: const Icon(Icons.psychology_outlined,
                   color: Colors.deepPurple),
-              title: Text('Career Readiness & Soft Skills Discovery',
+              title: Text(ctx.tr('guid_m1'),
                   style: TextStyle(color: ctx.mainText)),
               subtitle: Text(
-                  'Find your workplace strengths & areas to improve',
+                  ctx.tr('guid_m1s'),
                   style: TextStyle(color: ctx.subText)),
               trailing: Icon(Icons.arrow_forward_ios_rounded,
                   size: 16, color: ctx.subText),
@@ -288,169 +294,16 @@ class AssessmentsScreen extends StatelessWidget {
             ListTile(
               leading:
                   const Icon(Icons.hub_outlined, color: Colors.deepPurple),
-              title: Text('Role & Path Compatibility Test',
+              title: Text(ctx.tr('guid_m2'),
                   style: TextStyle(color: ctx.mainText)),
               subtitle: Text(
-                  'Discover which roles best match your current skillset',
+                  ctx.tr('guid_m2s'),
                   style: TextStyle(color: ctx.subText)),
               trailing: Icon(Icons.arrow_forward_ios_rounded,
                   size: 16, color: ctx.subText),
               onTap: () => Navigator.pop(ctx),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  void _showSkillTestModal(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: context.cardBg,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Select Skill to Certify (20 Questions)',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: ctx.mainText,
-              ),
-            ),
-            const SizedBox(height: 12),
-            ListTile(
-              leading: const Icon(Icons.workspace_premium_outlined,
-                  color: Colors.green),
-              title: Text('Professional Communication & Presentation',
-                  style: TextStyle(color: ctx.mainText)),
-              subtitle: Text('20 Questions • Passing Score: 75%',
-                  style: TextStyle(color: ctx.subText)),
-              trailing: Icon(Icons.arrow_forward_ios_rounded,
-                  size: 16, color: ctx.subText),
-              onTap: () => Navigator.pop(ctx),
-            ),
-            ListTile(
-              leading: const Icon(Icons.workspace_premium_outlined,
-                  color: Colors.green),
-              title: Text('Teamwork & Leadership Dynamics',
-                  style: TextStyle(color: ctx.mainText)),
-              subtitle: Text('20 Questions • Passing Score: 75%',
-                  style: TextStyle(color: ctx.subText)),
-              trailing: Icon(Icons.arrow_forward_ios_rounded,
-                  size: 16, color: ctx.subText),
-              onTap: () => Navigator.pop(ctx),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showInstituteRegistrationModal(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: context.cardBg,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(
-          top: 20,
-          left: 20,
-          right: 20,
-          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Partner Institutes & Exam Booking',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: ctx.mainText,
-              ),
-            ),
-            const SizedBox(height: 12),
-            _buildPartnerTile(
-              ctx,
-              institute: 'Global Career Academy',
-              examName: 'Certified Project Management Associate',
-              fee: '\$45',
-            ),
-            _buildPartnerTile(
-              ctx,
-              institute: 'National Technical Training Institute',
-              examName: 'Professional Soft Skills & Leadership',
-              fee: '\$30',
-            ),
-            _buildPartnerTile(
-              ctx,
-              institute: 'University Continuing Education Center',
-              examName: 'Workplace Readiness & Ethics',
-              fee: '\$20',
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPartnerTile(
-    BuildContext ctx, {
-    required String institute,
-    required String examName,
-    required String fee,
-  }) {
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      elevation: 0,
-      color: ctx.softBg,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: ListTile(
-        title: Text(
-          examName,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.bold,
-            color: ctx.mainText,
-          ),
-        ),
-        subtitle: Text(
-          '$institute • Fee: $fee',
-          style: TextStyle(fontSize: 12, color: ctx.subText),
-        ),
-        trailing: ElevatedButton(
-          onPressed: () {
-            // Grab the messenger first, then close the sheet
-            final messenger = ScaffoldMessenger.of(ctx);
-            Navigator.pop(ctx);
-            messenger.showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'Application submitted! You will receive the exam schedule and details within 24 hours.',
-                ),
-                backgroundColor: brandColor,
-                duration: Duration(seconds: 4),
-              ),
-            );
-          },
-          style: ElevatedButton.styleFrom(
-            backgroundColor: brandColor,
-            foregroundColor: Colors.white,
-            elevation: 0,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-          ),
-          child: const Text('Apply', style: TextStyle(fontSize: 12)),
         ),
       ),
     );

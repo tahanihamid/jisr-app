@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../l10n/app_strings.dart';
 import '../theme/colors.dart';
 import 'login_screen.dart';
 import 'main_screen.dart';
@@ -73,7 +74,7 @@ class _SplashScreenState extends State<SplashScreen> {
             right: 0,
             bottom: 48,
             child: Text(
-              'Together, we can build the future',
+              context.tr('tagline'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14,
