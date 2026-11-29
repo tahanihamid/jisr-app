@@ -1,6 +1,6 @@
 {
-    "name": "jisr_app",
-    "short_name": "jisr_app",
+    "name": "Jisr",
+    "short_name": "Jisr",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
