@@ -115,6 +115,8 @@ class _QuizScreenState extends State<QuizScreen> {
         'issuer': 'Jisr Platform',
         'category': 'skill', // skill / university / volunteering / paid
         'status': 'verified',
+        'isInternalApp': true, // given by the Jisr tests
+        'roleOrContext': 'Jisr online assessment',
         'score': _percent,
         'date': FieldValue.serverTimestamp(),
       });

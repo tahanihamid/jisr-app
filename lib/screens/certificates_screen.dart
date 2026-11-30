@@ -1,32 +1,62 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+
 import '../l10n/app_strings.dart';
 import '../theme/colors.dart';
+import 'add_certificate_screen.dart';
+import 'verify_certificate_screen.dart';
 
-enum CertCategory { all, experience, skills, academic, volunteering }
+// Address that the QR code opens (the real page comes with Firebase Hosting)
+const String kVerifyUrl = 'https://jisr-app-c6fb7.web.app/verify/';
 
-enum CertStatus { earned, pending }
-
-class CertificateModel {
+// One certificate, read from the "certificates" collection in Firestore
+class Certificate {
+  final String id;
   final String title;
-  final String organization;
-  final String issueDate;
-  final String credentialId;
-  final CertCategory category;
-  final CertStatus status;
-  final bool isInternalApp;
-  final String roleOrContext;
+  final String issuer;
+  final String category; // skill, experience, academic, volunteering
+  final String status; // verified or pending
+  final String role;
+  final bool isInternal; // true when the certificate came from the Jisr tests
+  final int? score;
+  final int? hours;
+  final DateTime date;
 
-  const CertificateModel({
+  Certificate({
+    required this.id,
     required this.title,
-    required this.organization,
-    required this.issueDate,
-    required this.credentialId,
+    required this.issuer,
     required this.category,
     required this.status,
-    required this.isInternalApp,
-    required this.roleOrContext,
+    required this.role,
+    required this.isInternal,
+    required this.date,
+    this.score,
+    this.hours,
   });
+
+  factory Certificate.fromMap(Map<String, dynamic> m) {
+    final ts = m['date'];
+    return Certificate(
+      id: (m['credentialId'] ?? '') as String,
+      title: (m['title'] ?? '') as String,
+      issuer: (m['issuer'] ?? '') as String,
+      category: (m['category'] ?? 'skill') as String,
+      status: (m['status'] ?? 'pending') as String,
+      role: (m['roleOrContext'] ?? '') as String,
+      isInternal: (m['isInternalApp'] ?? false) as bool,
+      score: (m['score'] as num?)?.toInt(),
+      hours: (m['hours'] as num?)?.toInt(),
+      // a new document has no server time for a moment, so we use now
+      date: ts is Timestamp ? ts.toDate() : DateTime.now(),
+    );
+  }
+
+  bool get isVerified => status == 'verified';
+  String get dateText => '${date.day}/${date.month}/${date.year}';
 }
 
 class CertificatesScreen extends StatefulWidget {
@@ -38,72 +68,17 @@ class CertificatesScreen extends StatefulWidget {
 
 class _CertificatesScreenState extends State<CertificatesScreen>
     with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-  CertCategory _selectedCategory = CertCategory.all;
+  late final TabController _tabController;
+  String _category = 'all';
 
-  // Sample data for testing the UI (will come from Firestore later)
-  final List<CertificateModel> _allCertificates = const [
-    CertificateModel(
-      title: 'Software Engineering Internship Certificate',
-      organization: 'TechVision Solutions',
-      issueDate: 'August 2026',
-      credentialId: 'EXP-CORP-40192',
-      category: CertCategory.experience,
-      status: CertStatus.earned,
-      isInternalApp: false,
-      roleOrContext: '3-Month Full-Stack Engineering Internship',
-    ),
-    CertificateModel(
-      title: 'IT Support & Systems Training',
-      organization: 'University Engineering Lab',
-      issueDate: 'Applied 3 days ago',
-      credentialId: 'PENDING-EXP-1102',
-      category: CertCategory.experience,
-      status: CertStatus.pending,
-      isInternalApp: false,
-      roleOrContext: 'Part-time Technical Assistance Track',
-    ),
-    CertificateModel(
-      title: 'Workplace Communication & Pitching',
-      organization: 'Jisr Verified Competency Track',
-      issueDate: 'October 2026',
-      credentialId: 'JISR-SKL-84920',
-      category: CertCategory.skills,
-      status: CertStatus.earned,
-      isInternalApp: true,
-      roleOrContext: '20-Scenario Mastery Examination',
-    ),
-    CertificateModel(
-      title: 'UI/UX Visual Prototyping & Design',
-      organization: 'Creative Design Studio',
-      issueDate: 'Under Verification',
-      credentialId: 'PENDING-SKL-3391',
-      category: CertCategory.skills,
-      status: CertStatus.pending,
-      isInternalApp: false,
-      roleOrContext: 'Talent & Interface Architecture',
-    ),
-    CertificateModel(
-      title: 'Advanced Web Applications & Architecture',
-      organization: 'Istanbul Nişantaşı University',
-      issueDate: 'June 2026',
-      credentialId: 'UNI-CS-30219',
-      category: CertCategory.academic,
-      status: CertStatus.earned,
-      isInternalApp: false,
-      roleOrContext: 'Academic Coursework with High Distinction',
-    ),
-    CertificateModel(
-      title: 'Youth Technology Summit Volunteer Lead',
-      organization: 'Community Tech Foundation',
-      issueDate: 'July 2026',
-      credentialId: 'VOL-TR-99412',
-      category: CertCategory.volunteering,
-      status: CertStatus.earned,
-      isInternalApp: false,
-      roleOrContext: 'Event Coordination & Speaker Management',
-    ),
-  ];
+  // only my certificates, live from Firestore
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _stream =
+      FirebaseFirestore.instance
+          .collection('certificates')
+          .where('userId', isEqualTo: FirebaseAuth.instance.currentUser!.uid)
+          .snapshots();
+
+  static const _categories = ['all', 'experience', 'skill', 'academic', 'volunteering'];
 
   @override
   void initState() {
@@ -117,29 +92,32 @@ class _CertificatesScreenState extends State<CertificatesScreen>
     super.dispose();
   }
 
-  // Filtering logic for tabs and chips
-  List<CertificateModel> _getFilteredList(CertStatus status) {
-    return _allCertificates.where((cert) {
-      final matchesStatus = cert.status == status;
-      final matchesCategory = _selectedCategory == CertCategory.all ||
-          cert.category == _selectedCategory;
-      return matchesStatus && matchesCategory;
-    }).toList();
-  }
-
-  String _getCategoryTitle(CertCategory category) {
-    switch (category) {
-      case CertCategory.all:
-        return context.tr('cat_all');
-      case CertCategory.experience:
+  String _categoryName(String c) {
+    switch (c) {
+      case 'experience':
         return context.tr('cat_exp');
-      case CertCategory.skills:
+      case 'skill':
         return context.tr('cat_skills');
-      case CertCategory.academic:
+      case 'academic':
         return context.tr('cat_academic');
-      case CertCategory.volunteering:
+      case 'volunteering':
         return context.tr('cat_vol');
     }
+    return context.tr('cat_all');
+  }
+
+  IconData _categoryIcon(String c) {
+    switch (c) {
+      case 'experience':
+        return Icons.business_center_rounded;
+      case 'skill':
+        return Icons.lightbulb_rounded;
+      case 'academic':
+        return Icons.school_rounded;
+      case 'volunteering':
+        return Icons.volunteer_activism_rounded;
+    }
+    return Icons.card_membership_rounded;
   }
 
   @override
@@ -149,138 +127,180 @@ class _CertificatesScreenState extends State<CertificatesScreen>
 
     return Scaffold(
       backgroundColor: context.appBg,
-      body: Column(
-        children: [
-          Container(
-            color: context.cardBg,
-            child: TabBar(
-              controller: _tabController,
-              labelColor: brandColor,
-              unselectedLabelColor: context.subText,
-              indicatorColor: brandColor,
-              indicatorWeight: 3,
-              tabs: [
-                Tab(
-                  icon: const Icon(Icons.verified_rounded, size: 20),
-                  text: context.tr('cert_tab_earned'),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: _stream,
+        builder: (context, snap) {
+          if (snap.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  '${context.tr('err_rules')}\n${snap.error}',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: context.subText),
                 ),
-                Tab(
-                  icon: const Icon(Icons.pending_actions_rounded, size: 20),
-                  text: context.tr('cert_tab_pending'),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            color: context.cardBg,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: CertCategory.values.map((cat) {
-                  final isSelected = _selectedCategory == cat;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: FilterChip(
-                      label: Text(
-                        _getCategoryTitle(cat),
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: isSelected ? Colors.white : context.mainText,
-                          fontWeight:
-                              isSelected ? FontWeight.bold : FontWeight.normal,
+              ),
+            );
+          }
+          if (!snap.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          // newest first
+          final all = snap.data!.docs
+              .map((d) => Certificate.fromMap(d.data()))
+              .toList()
+            ..sort((a, b) => b.date.compareTo(a.date));
+
+          List<Certificate> pick(bool verified) => all
+              .where((c) =>
+                  c.isVerified == verified &&
+                  (_category == 'all' || c.category == _category))
+              .toList();
+
+          return Column(
+            children: [
+              // two buttons at the top: add a certificate / verify one
+              Container(
+                color: context.cardBg,
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.add, size: 18),
+                        label: Text(context.tr('add_cert')),
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const AddCertificateScreen()),
                         ),
                       ),
-                      selected: isSelected,
-                      selectedColor: brandColor,
-                      backgroundColor: context.softBg,
-                      showCheckmark: false,
-                      side: BorderSide(
-                        color: isSelected ? brandColor : borderColor,
-                      ),
-                      onSelected: (val) {
-                        setState(() {
-                          _selectedCategory = cat;
-                        });
-                      },
                     ),
-                  );
-                }).toList(),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.qr_code_scanner, size: 18),
+                        label: Text(context.tr('verify_cert')),
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const VerifyCertificateScreen()),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _buildCertListView(CertStatus.earned),
-                _buildCertListView(CertStatus.pending),
-              ],
-            ),
-          ),
-        ],
+              Container(
+                color: context.cardBg,
+                child: TabBar(
+                  controller: _tabController,
+                  labelColor: brandColor,
+                  unselectedLabelColor: context.subText,
+                  indicatorColor: brandColor,
+                  indicatorWeight: 3,
+                  tabs: [
+                    Tab(
+                      icon: const Icon(Icons.verified_rounded, size: 20),
+                      text: context.tr('cert_tab_earned'),
+                    ),
+                    Tab(
+                      icon: const Icon(Icons.pending_actions_rounded, size: 20),
+                      text: context.tr('cert_tab_pending'),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                color: context.cardBg,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: _categories.map((cat) {
+                      final selected = _category == cat;
+                      return Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 8),
+                        child: FilterChip(
+                          label: Text(
+                            _categoryName(cat),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: selected ? Colors.white : context.mainText,
+                              fontWeight: selected
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                            ),
+                          ),
+                          selected: selected,
+                          selectedColor: brandColor,
+                          backgroundColor: context.softBg,
+                          showCheckmark: false,
+                          side: BorderSide(
+                              color: selected ? brandColor : borderColor),
+                          onSelected: (_) => setState(() => _category = cat),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    _list(pick(true), true),
+                    _list(pick(false), false),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 
-  // Building the list for each tab
-  Widget _buildCertListView(CertStatus status) {
-    final list = _getFilteredList(status);
-
-    if (list.isEmpty) {
+  Widget _list(List<Certificate> items, bool earned) {
+    if (items.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              status == CertStatus.earned
-                  ? Icons.workspace_premium_outlined
-                  : Icons.pending_outlined,
-              size: 50,
-              color: context.subText,
-            ),
-            const SizedBox(height: 10),
-            Text(
-              status == CertStatus.earned
-                  ? context.tr('empty_earned')
-                  : context.tr('empty_pending'),
-              style: TextStyle(color: context.subText, fontSize: 13),
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                earned
+                    ? Icons.workspace_premium_outlined
+                    : Icons.pending_outlined,
+                size: 50,
+                color: context.subText,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                earned ? context.tr('empty_earned') : context.tr('empty_pending'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: context.subText, fontSize: 13),
+              ),
+            ],
+          ),
         ),
       );
     }
-
     return ListView.builder(
       padding: const EdgeInsets.all(16),
-      itemCount: list.length,
-      itemBuilder: (context, index) {
-        final item = list[index];
-        return _buildCertificateCard(item);
-      },
+      itemCount: items.length,
+      itemBuilder: (context, i) => _card(items[i]),
     );
   }
 
-  // The card widget for each certificate
-  Widget _buildCertificateCard(CertificateModel item) {
-    final isEarned = item.status == CertStatus.earned;
-
-    IconData getLeadingIcon() {
-      switch (item.category) {
-        case CertCategory.experience:
-          return Icons.business_center_rounded;
-        case CertCategory.skills:
-          return Icons.lightbulb_rounded;
-        case CertCategory.academic:
-          return Icons.school_rounded;
-        case CertCategory.volunteering:
-          return Icons.volunteer_activism_rounded;
-        case CertCategory.all:
-          return Icons.card_membership_rounded;
-      }
-    }
+  Widget _card(Certificate c) {
+    final color = c.isVerified
+        ? (c.isInternal ? brandColor : Colors.blueGrey)
+        : Colors.orange.shade800;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -288,25 +308,14 @@ class _CertificatesScreenState extends State<CertificatesScreen>
       color: context.cardBg,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: ListTile(
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         leading: CircleAvatar(
-          backgroundColor: isEarned
-              ? (item.isInternalApp
-                  ? brandColor.withValues(alpha: 0.12)
-                  : Colors.blueGrey.withValues(alpha: 0.15))
-              : Colors.orange.withValues(alpha: 0.15),
           radius: 24,
-          child: Icon(
-            getLeadingIcon(),
-            color: isEarned
-                ? (item.isInternalApp ? brandColor : Colors.blueGrey)
-                : Colors.orange.shade800,
-            size: 24,
-          ),
+          backgroundColor: color.withValues(alpha: 0.15),
+          child: Icon(_categoryIcon(c.category), color: color, size: 24),
         ),
         title: Text(
-          context.td(item.title),
+          context.td(c.title),
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.bold,
@@ -319,48 +328,31 @@ class _CertificatesScreenState extends State<CertificatesScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${context.td(item.organization)} • ${context.td(item.issueDate)}',
+                '${context.td(c.issuer)} • ${c.dateText}',
                 style: TextStyle(fontSize: 12, color: context.subText),
               ),
               const SizedBox(height: 6),
-              Row(
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
                 children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: isEarned
-                          ? Colors.green.withValues(alpha: 0.15)
-                          : Colors.orange.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      isEarned
-                          ? context.tr('verified_cred')
-                          : context.tr('pending_ver'),
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: isEarned
-                            ? Colors.green.shade600
-                            : Colors.orange.shade700,
-                      ),
-                    ),
+                  _smallTag(
+                    c.isVerified
+                        ? context.tr('verified_cred')
+                        : context.tr('pending_ver'),
+                    c.isVerified
+                        ? Colors.green.withValues(alpha: 0.15)
+                        : Colors.orange.withValues(alpha: 0.15),
+                    c.isVerified
+                        ? Colors.green.shade600
+                        : Colors.orange.shade700,
                   ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: context.softBg,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      item.isInternalApp
-                          ? context.tr('in_app')
-                          : context.tr('external_org'),
-                      style: TextStyle(fontSize: 10, color: context.subText),
-                    ),
+                  _smallTag(
+                    c.isInternal
+                        ? context.tr('in_app')
+                        : context.tr('external_org'),
+                    context.softBg,
+                    context.subText,
                   ),
                 ],
               ),
@@ -369,14 +361,19 @@ class _CertificatesScreenState extends State<CertificatesScreen>
         ),
         trailing: Icon(Icons.arrow_forward_ios_rounded,
             size: 16, color: context.subText),
-        onTap: () {
-          if (isEarned) {
-            _showFormalCertificateModal(item);
-          } else {
-            _showPendingDetailsModal(item);
-          }
-        },
+        onTap: () => c.isVerified ? _showCertificate(c) : _showPending(c),
       ),
+    );
+  }
+
+  Widget _smallTag(String text, Color bg, Color fg) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration:
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(4)),
+      child: Text(text,
+          style: TextStyle(
+              fontSize: 10, fontWeight: FontWeight.bold, color: fg)),
     );
   }
 
@@ -386,6 +383,7 @@ class _CertificatesScreenState extends State<CertificatesScreen>
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(label, style: TextStyle(fontSize: 12, color: ctx.subText)),
+        const SizedBox(width: 12),
         Flexible(
           child: Text(
             value,
@@ -401,8 +399,17 @@ class _CertificatesScreenState extends State<CertificatesScreen>
     );
   }
 
-  // Modal for pending certificates
-  void _showPendingDetailsModal(CertificateModel item) {
+  // text under the title: role, score or volunteering hours
+  String _extraLine(BuildContext ctx, Certificate c) {
+    final parts = <String>[];
+    if (c.role.isNotEmpty) parts.add(ctx.td(c.role));
+    if (c.score != null) parts.add(ctx.trf('score_is', {'n': c.score!}));
+    if (c.hours != null) parts.add(ctx.trf('hours_n', {'n': c.hours!}));
+    return parts.join(' • ');
+  }
+
+  // Details of a certificate that is still waiting for review
+  void _showPending(Certificate c) {
     showModalBottomSheet(
       context: context,
       backgroundColor: context.cardBg,
@@ -420,12 +427,14 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                 Icon(Icons.hourglass_bottom_rounded,
                     color: Colors.orange.shade800, size: 28),
                 const SizedBox(width: 10),
-                Text(
-                  ctx.tr('review_title'),
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: ctx.mainText,
+                Expanded(
+                  child: Text(
+                    ctx.tr('review_title'),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: ctx.mainText,
+                    ),
                   ),
                 ),
               ],
@@ -433,8 +442,8 @@ class _CertificatesScreenState extends State<CertificatesScreen>
             const SizedBox(height: 12),
             Text(
               ctx.trf('review_body', {
-                't': ctx.td(item.title),
-                'o': ctx.td(item.organization),
+                't': ctx.td(c.title),
+                'o': ctx.td(c.issuer),
               }),
               style: TextStyle(fontSize: 13, color: ctx.subText, height: 1.3),
             ),
@@ -447,11 +456,13 @@ class _CertificatesScreenState extends State<CertificatesScreen>
               ),
               child: Column(
                 children: [
-                  _infoRow(ctx, ctx.tr('submission_id'), item.credentialId),
+                  _infoRow(ctx, ctx.tr('submission_id'), c.id),
                   const SizedBox(height: 8),
-                  _infoRow(ctx, ctx.tr('role_context'), ctx.td(item.roleOrContext)),
+                  _infoRow(ctx, ctx.tr('role_context'),
+                      _extraLine(ctx, c).isEmpty ? '-' : _extraLine(ctx, c)),
                   const SizedBox(height: 8),
-                  _infoRow(ctx, ctx.tr('expected_review'), ctx.tr('hours_24_48'),
+                  _infoRow(ctx, ctx.tr('expected_review'),
+                      ctx.tr('hours_24_48'),
                       valueColor: Colors.orange),
                 ],
               ),
@@ -477,12 +488,12 @@ class _CertificatesScreenState extends State<CertificatesScreen>
     );
   }
 
-  // Modal to show the full certificate design.
-  // The certificate itself stays white like a paper document in both themes.
-  void _showFormalCertificateModal(CertificateModel item) {
-    final studentName =
-        FirebaseAuth.instance.currentUser?.displayName ??
-            context.tr('student_word');
+  // The full certificate. It stays white like paper in both themes.
+  void _showCertificate(Certificate c) {
+    final user = FirebaseAuth.instance.currentUser;
+    final name = (user?.displayName ?? '').isNotEmpty
+        ? user!.displayName!
+        : context.tr('student_word');
 
     showModalBottomSheet(
       context: context,
@@ -520,15 +531,18 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                       children: [
                         const Icon(Icons.verified_outlined,
                             color: brandColor, size: 28),
-                        Text(
-                          item.category == CertCategory.experience
-                              ? ctx.tr('cert_of_exp')
-                              : ctx.tr('official_cred'),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 1.1,
-                            color: Colors.black87,
+                        Flexible(
+                          child: Text(
+                            c.category == 'experience'
+                                ? ctx.tr('cert_of_exp')
+                                : ctx.tr('official_cred'),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 1.1,
+                              color: Colors.black87,
+                            ),
                           ),
                         ),
                         const Icon(Icons.workspace_premium,
@@ -541,7 +555,8 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                             fontSize: 12, color: Colors.black54)),
                     const SizedBox(height: 6),
                     Text(
-                      studentName,
+                      name,
+                      textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
@@ -550,32 +565,35 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      '${ctx.tr('completed')}\n"${ctx.td(item.title)}"',
+                      '${ctx.tr('completed')}\n"${ctx.td(c.title)}"',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                           fontSize: 13, height: 1.35, color: Colors.black87),
                     ),
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade100,
-                        borderRadius: BorderRadius.circular(6),
+                    if (_extraLine(ctx, c).isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade100,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          _extraLine(ctx, c),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.grey.shade800),
+                        ),
                       ),
-                      child: Text(
-                        ctx.trf('role_is', {'r': ctx.td(item.roleOrContext)}),
-                        style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.grey.shade800),
-                      ),
-                    ),
+                    ],
                     const SizedBox(height: 12),
                     Text(
                       ctx.trf('issuer_line', {
-                        'o': ctx.td(item.organization),
-                        'd': ctx.td(item.issueDate),
+                        'o': ctx.td(c.issuer),
+                        'd': c.dateText,
                       }),
                       textAlign: TextAlign.center,
                       style:
@@ -610,19 +628,15 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                         ),
                         Column(
                           children: [
-                            Container(
-                              padding: const EdgeInsets.all(6),
-                              decoration: BoxDecoration(
-                                border:
-                                    Border.all(color: Colors.grey.shade400),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: const Icon(Icons.qr_code_2_rounded,
-                                  size: 38, color: Colors.black87),
+                            // a real QR code with the verification link
+                            QrImageView(
+                              data: '$kVerifyUrl${c.id}',
+                              size: 84,
+                              padding: EdgeInsets.zero,
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              item.credentialId,
+                              c.id,
                               style: const TextStyle(
                                   fontSize: 9,
                                   fontWeight: FontWeight.bold,
@@ -636,42 +650,23 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                 ),
               ),
               const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.share_outlined, size: 18),
-                      label: Text(ctx.tr('share')),
-                      onPressed: () {
-                        final messenger = ScaffoldMessenger.of(context);
-                        final text = ctx.tr('share_soon');
-                        Navigator.pop(ctx);
-                        messenger.showSnackBar(
-                          SnackBar(content: Text(text)),
-                        );
-                      },
-                    ),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  icon: const Icon(Icons.share_outlined, size: 18),
+                  label: Text(ctx.tr('copy_link')),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: brandColor,
+                    foregroundColor: Colors.white,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      icon: const Icon(Icons.download_rounded, size: 18),
-                      label: Text(ctx.tr('download_pdf')),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: brandColor,
-                        foregroundColor: Colors.white,
-                      ),
-                      onPressed: () {
-                        final messenger = ScaffoldMessenger.of(context);
-                        final text = ctx.tr('pdf_soon');
-                        Navigator.pop(ctx);
-                        messenger.showSnackBar(
-                          SnackBar(content: Text(text)),
-                        );
-                      },
-                    ),
-                  ),
-                ],
+                  onPressed: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final text = ctx.tr('link_copied');
+                    await Clipboard.setData(
+                        ClipboardData(text: '$kVerifyUrl${c.id}'));
+                    messenger.showSnackBar(SnackBar(content: Text(text)));
+                  },
+                ),
               ),
               const SizedBox(height: 10),
             ],
