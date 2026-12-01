@@ -1,0 +1,69 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_ai/firebase_ai.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+// Gemini model name. Change it here if Google renames it.
+const String kAdvisorModel = 'gemini-3.5-flash-lite';
+
+class AdvisorService {
+  ChatSession? _chat;
+
+  // Builds the instructions for the model using the student's profile.
+  // Only the first name, major and year are sent (no email or student ID).
+  Future<String> _buildInstructions() async {
+    var firstName = '';
+    var major = '';
+    var year = 1;
+
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      try {
+        final doc = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid)
+            .get();
+        final data = doc.data();
+        if (data != null) {
+          firstName = ((data['fullName'] ?? '') as String).trim().split(' ').first;
+          major = (data['major'] ?? '') as String;
+          year = (data['year'] as num?)?.toInt() ?? 1;
+        }
+      } catch (_) {
+        // no profile: the advisor still works without it
+      }
+    }
+
+    return 'You are the AI Career Advisor inside Jisr, a mobile app for '
+        'university students. Help with study skills, career planning, CV and '
+        'interview preparation, time management, communication, teamwork and '
+        'general student questions. '
+        'The student is $firstName, studying $major, year $year. '
+        'Reply in the same language the student writes in (English, Arabic or '
+        'Turkish). Keep answers short and practical, under 150 words, in a '
+        'friendly tone. Use plain text only, no markdown symbols like ** or #. '
+        'If a question is not about studies, career or student life, politely '
+        'bring the conversation back to those topics. Do not invent facts.';
+  }
+
+  Future<ChatSession> _startChat() async {
+    final model = FirebaseAI.googleAI().generativeModel(
+      model: kAdvisorModel,
+      systemInstruction: Content.system(await _buildInstructions()),
+    );
+    return model.startChat();
+  }
+
+  // Sends one message and returns the answer. The chat keeps the history.
+  Future<String> ask(String message) async {
+    _chat ??= await _startChat();
+    final response = await _chat!
+        .sendMessage(Content.text(message))
+        .timeout(const Duration(seconds: 60));
+
+    final text = response.text;
+    if (text == null || text.trim().isEmpty) {
+      throw Exception('Empty answer from the model');
+    }
+    return text.trim();
+  }
+}

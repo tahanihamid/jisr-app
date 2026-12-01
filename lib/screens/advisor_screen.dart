@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../l10n/app_strings.dart';
+import '../services/advisor_service.dart';
 import '../theme/colors.dart';
 
 class _AdvisorMessage {
@@ -22,6 +23,8 @@ class AdvisorScreen extends StatefulWidget {
 class _AdvisorScreenState extends State<AdvisorScreen> {
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  final AdvisorService _advisor = AdvisorService();
+  bool _waiting = false; // true while Gemini is answering
 
   final List<_AdvisorMessage> _messages = [
     _AdvisorMessage(isUser: false, text: '', isGreeting: true),
@@ -34,24 +37,32 @@ class _AdvisorScreenState extends State<AdvisorScreen> {
     'adv_p4',
   ];
 
-  void _sendMessage(String text) {
-    if (text.trim().isEmpty) return;
+  Future<void> _sendMessage(String text) async {
+    if (text.trim().isEmpty || _waiting) return;
+    final question = text.trim();
 
     setState(() {
-      _messages.add(_AdvisorMessage(isUser: true, text: text.trim()));
+      _messages.add(_AdvisorMessage(isUser: true, text: question));
+      _waiting = true;
     });
-
     _messageController.clear();
     _scrollToBottom();
 
-    Future.delayed(const Duration(milliseconds: 800), () {
-      if (!mounted) return;
-      setState(() {
-        _messages
-            .add(_AdvisorMessage(isUser: false, text: _generateResponse(text)));
-      });
-      _scrollToBottom();
+    String answer;
+    try {
+      answer = await _advisor.ask(question);
+    } catch (e) {
+      // no internet or daily limit reached: use the short built-in tips
+      debugPrint('Advisor error: $e');
+      answer = _generateResponse(question);
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _messages.add(_AdvisorMessage(isUser: false, text: answer));
+      _waiting = false;
     });
+    _scrollToBottom();
   }
 
   String _generateResponse(String input) {
@@ -151,8 +162,23 @@ class _AdvisorScreenState extends State<AdvisorScreen> {
             child: ListView.builder(
               controller: _scrollController,
               padding: const EdgeInsets.all(16),
-              itemCount: _messages.length,
+              itemCount: _messages.length + (_waiting ? 1 : 0),
               itemBuilder: (context, index) {
+                // small loader while the answer is coming
+                if (index == _messages.length) {
+                  return const Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                      child: SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: brandColor),
+                      ),
+                    ),
+                  );
+                }
                 final msg = _messages[index];
 
                 return Align(
