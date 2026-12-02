@@ -24,7 +24,9 @@ class _Shown {
 
 class QuizScreen extends StatefulWidget {
   final QuizTrack track;
-  const QuizScreen({super.key, required this.track});
+  // questions made for a skill (when empty we use the questions of the track)
+  final List<QuizQuestion>? questions;
+  const QuizScreen({super.key, required this.track, this.questions});
 
   @override
   State<QuizScreen> createState() => _QuizScreenState();
@@ -54,7 +56,9 @@ class _QuizScreenState extends State<QuizScreen> {
   // Pick 20 random questions and shuffle the answers of each one
   void _start() {
     final rnd = Random();
-    final pool = List<QuizQuestion>.from(widget.track.questions)..shuffle(rnd);
+    final pool =
+        List<QuizQuestion>.from(widget.questions ?? widget.track.questions)
+          ..shuffle(rnd);
     _questions.clear();
     for (final q in pool.take(kQuestionsPerTest)) {
       final options = [q.correct, ...q.wrong]..shuffle(rnd);
@@ -111,6 +115,7 @@ class _QuizScreenState extends State<QuizScreen> {
         'credentialId': id,
         'userId': user.uid,
         'studentName': name,
+        'major': (profile.data()?['major'] ?? '') as String,
         'title': widget.track.title,
         'issuer': 'Jisr Platform',
         'category': 'skill', // skill / university / volunteering / paid

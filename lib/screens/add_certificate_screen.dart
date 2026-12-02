@@ -67,6 +67,7 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
         'credentialId': id,
         'userId': user.uid,
         'studentName': (profile.data()?['fullName'] ?? '') as String,
+        'major': (profile.data()?['major'] ?? '') as String,
         'title': _title.text.trim(),
         'issuer': _issuer.text.trim(),
         'roleOrContext': _role.text.trim(),
