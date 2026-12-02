@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import '../l10n/app_strings.dart';
-import '../services/auth_service.dart';
-import '../theme/app_theme.dart';
 import '../theme/colors.dart';
 import 'advisor_screen.dart';
 import 'assessments_screen.dart';
 import 'certificates_screen.dart';
 import 'peers_screen.dart';
 import 'profile_screen.dart';
-import 'login_screen.dart';
+import 'settings_screen.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -37,97 +35,11 @@ class _MainScreenState extends State<MainScreen> {
     ProfileScreen(),
   ];
 
-  // Settings sheet: the student chooses the theme and can log out
+  // The settings page opens from the gear icon
   void _openSettings() {
-    showModalBottomSheet(
-      context: context,
-      builder: (sheetContext) {
-        return ValueListenableBuilder<ThemeMode>(
-          valueListenable: themeNotifier,
-          builder: (context, mode, _) {
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    context.tr('appearance'),
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: SegmentedButton<ThemeMode>(
-                      segments: [
-                        ButtonSegment(
-                          value: ThemeMode.light,
-                          icon: const Icon(Icons.light_mode_outlined),
-                          label: Text(context.tr('light')),
-                        ),
-                        ButtonSegment(
-                          value: ThemeMode.dark,
-                          icon: const Icon(Icons.dark_mode_outlined),
-                          label: Text(context.tr('dark')),
-                        ),
-                        ButtonSegment(
-                          value: ThemeMode.system,
-                          icon: const Icon(Icons.phone_iphone),
-                          label: Text(context.tr('auto')),
-                        ),
-                      ],
-                      selected: {mode},
-                      onSelectionChanged: (s) => ThemeController.set(s.first),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    context.tr('language'),
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ValueListenableBuilder<String>(
-                      valueListenable: languageNotifier,
-                      builder: (context, lang, _) => SegmentedButton<String>(
-                        showSelectedIcon: false,
-                        segments: [
-                          for (final e in kLanguages.entries)
-                            ButtonSegment(value: e.key, label: Text(e.value)),
-                        ],
-                        selected: {lang},
-                        onSelectionChanged: (s) =>
-                            LanguageController.set(s.first),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Divider(),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.logout_rounded),
-                    title: Text(context.tr('log_out')),
-                    onTap: () async {
-                      Navigator.pop(sheetContext);
-                      await AuthService().signOut();
-                      if (!mounted) return;
-                      Navigator.pushAndRemoveUntil(
-                        this.context,
-                        MaterialPageRoute(
-                            builder: (_) => const LoginScreen()),
-                        (route) => false,
-                      );
-                    },
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const SettingsScreen()),
     );
   }
 
