@@ -39,6 +39,9 @@ class Peer {
       bio: (d['bio'] ?? '') as String,
       teaches: List<String>.from(d['canTeach'] ?? const []),
       learns: List<String>.from(d['wantToLearn'] ?? const []),
+      // only there when the student turned the switch on
+      email: d['publicEmail'] as String?,
+      phone: d['publicPhone'] as String?,
     );
   }
 }

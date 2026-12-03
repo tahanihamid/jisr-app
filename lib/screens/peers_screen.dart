@@ -5,6 +5,7 @@ import '../data/demo_peers.dart';
 import '../l10n/app_strings.dart';
 import '../models/peer.dart';
 import '../theme/colors.dart';
+import '../widgets/connect_button.dart';
 import '../widgets/peer_avatar.dart';
 import '../widgets/skill_picker.dart';
 
@@ -506,57 +507,46 @@ class PeerDetailScreen extends StatelessWidget {
                 context, context.tr('can_teach'), Icons.lightbulb_outline, peer.teaches),
             _skillsSection(context, context.tr('wants_learn'),
                 Icons.menu_book_outlined, peer.learns),
-            if (peer.isDemo) ...[
+            if (peer.email != null || peer.phone != null) ...[
               const SizedBox(height: 22),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.email_outlined, color: brandColor),
-                title: Text(context.tr('email'),
-                    style: TextStyle(fontSize: 12, color: context.subText)),
-                subtitle: Text(
-                  peer.email ?? '',
-                  style: TextStyle(
-                      fontWeight: FontWeight.w600, color: context.mainText),
+              if (peer.email != null)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.email_outlined, color: brandColor),
+                  title: Text(context.tr('email'),
+                      style: TextStyle(fontSize: 12, color: context.subText)),
+                  subtitle: SelectableText(
+                    peer.email!,
+                    style: TextStyle(
+                        fontWeight: FontWeight.w600, color: context.mainText),
+                  ),
                 ),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.phone_outlined, color: brandColor),
-                title: Text(context.tr('phone'),
-                    style: TextStyle(fontSize: 12, color: context.subText)),
-                subtitle: Text(
-                  peer.phone ?? '',
-                  style: TextStyle(
-                      fontWeight: FontWeight.w600, color: context.mainText),
+              if (peer.phone != null)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.phone_outlined, color: brandColor),
+                  title: Text(context.tr('phone'),
+                      style: TextStyle(fontSize: 12, color: context.subText)),
+                  subtitle: SelectableText(
+                    peer.phone!,
+                    style: TextStyle(
+                        fontWeight: FontWeight.w600, color: context.mainText),
+                  ),
                 ),
-              ),
-              Text(
-                context.tr('sample_profile'),
-                style: TextStyle(fontSize: 11, color: context.subText),
-              ),
+              if (peer.isDemo)
+                Text(
+                  context.tr('sample_profile'),
+                  style: TextStyle(fontSize: 11, color: context.subText),
+                ),
             ],
             const SizedBox(height: 26),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton.icon(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => ChatScreen(peerName: peer.name),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.chat_bubble_outline),
-                label: Text(context.tr('message_jisr'),
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: brandColor,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                  elevation: 0,
+            ConnectButton(
+              peer: peer,
+              // sample students open the sample chat
+              openDemoChat: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ChatScreen(peerName: peer.name),
                 ),
               ),
             ),

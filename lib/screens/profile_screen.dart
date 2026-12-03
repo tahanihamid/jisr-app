@@ -155,6 +155,8 @@ class ProfileScreen extends StatelessWidget {
               skills: wantToLearn,
               major: major,
             ),
+            const SizedBox(height: 16),
+            _ContactCard(doc: _doc, data: data),
           ],
         );
       },
@@ -444,6 +446,172 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// Contact info: the phone number is saved in a private place that only the
+// owner can read. Email and phone are shown to other students only when the
+// switch is on. Other students can always contact me through the app.
+class _ContactCard extends StatelessWidget {
+  final DocumentReference<Map<String, dynamic>> doc;
+  final Map<String, dynamic> data;
+  const _ContactCard({required this.doc, required this.data});
+
+  DocumentReference<Map<String, dynamic>> get _private =>
+      doc.collection('private').doc('contact');
+
+  void _say(BuildContext context, String text) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _toggleEmail(BuildContext context, bool on) async {
+    final email = FirebaseAuth.instance.currentUser?.email;
+    try {
+      await doc.update({
+        'showEmail': on,
+        // the email is copied to the public profile only when the switch is on
+        'publicEmail': (on && email != null) ? email : FieldValue.delete(),
+      });
+    } catch (e) {
+      if (context.mounted) _say(context, context.tr('save_failed'));
+    }
+  }
+
+  Future<void> _togglePhone(BuildContext context, bool on, String phone) async {
+    if (on && phone.isEmpty) {
+      _say(context, context.tr('phone_first'));
+      return;
+    }
+    try {
+      await doc.update({
+        'showPhone': on,
+        'publicPhone': on ? phone : FieldValue.delete(),
+      });
+    } catch (e) {
+      if (context.mounted) _say(context, context.tr('save_failed'));
+    }
+  }
+
+  Future<void> _editPhone(
+      BuildContext context, String current, bool showing) async {
+    final ctrl = TextEditingController(text: current);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.tr('phone_label')),
+        content: TextField(
+          controller: ctrl,
+          keyboardType: TextInputType.phone,
+          decoration: const InputDecoration(
+            border: OutlineInputBorder(),
+            hintText: '+90 5xx xxx xx xx',
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(ctx.tr('stay_cancel'))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+              child: Text(ctx.tr('save'))),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (result == null) return;
+    try {
+      await _private.set({'phone': result}, SetOptions(merge: true));
+      // keep the public copy in step if the switch is on
+      if (showing) {
+        await doc.update({
+          'publicPhone': result.isEmpty ? FieldValue.delete() : result,
+          if (result.isEmpty) 'showPhone': false,
+        });
+      }
+      if (context.mounted) _say(context, context.tr('phone_saved'));
+    } catch (e) {
+      if (context.mounted) _say(context, context.tr('save_failed'));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final showEmail = (data['showEmail'] ?? false) as bool;
+    final showPhone = (data['showPhone'] ?? false) as bool;
+    final email = FirebaseAuth.instance.currentUser?.email ?? '';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: context.cardBg,
+        borderRadius: BorderRadius.circular(16),
+        border: context.isDarkTheme ? Border.all(color: Colors.white12) : null,
+        boxShadow: context.isDarkTheme
+            ? null
+            : const [
+                BoxShadow(
+                    color: Colors.black12, blurRadius: 8, offset: Offset(0, 2)),
+              ],
+      ),
+      child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: _private.snapshots(),
+        builder: (context, snap) {
+          final phone = (snap.data?.data()?['phone'] ?? '') as String;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                const Icon(Icons.contact_phone_outlined,
+                    color: brandColor, size: 20),
+                const SizedBox(width: 8),
+                Text(context.tr('contact_info'),
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: context.mainText)),
+              ]),
+              const SizedBox(height: 8),
+              Text(context.tr('contact_note'),
+                  style: TextStyle(
+                      fontSize: 12, height: 1.4, color: context.subText)),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                activeThumbColor: brandColor,
+                title: Text(context.tr('show_email'),
+                    style: TextStyle(fontSize: 14, color: context.mainText)),
+                subtitle: Text(email,
+                    style: TextStyle(fontSize: 12, color: context.subText)),
+                value: showEmail,
+                onChanged: (v) => _toggleEmail(context, v),
+              ),
+              const Divider(height: 8),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(context.tr('phone_label'),
+                    style: TextStyle(fontSize: 14, color: context.mainText)),
+                subtitle: Text(
+                    phone.isEmpty ? context.tr('phone_not_set') : phone,
+                    style: TextStyle(fontSize: 12, color: context.subText)),
+                trailing: IconButton(
+                  icon: const Icon(Icons.edit_outlined, color: brandColor),
+                  onPressed: () => _editPhone(context, phone, showPhone),
+                ),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                activeThumbColor: brandColor,
+                title: Text(context.tr('show_phone'),
+                    style: TextStyle(fontSize: 14, color: context.mainText)),
+                value: showPhone,
+                onChanged: (v) => _togglePhone(context, v, phone),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

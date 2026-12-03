@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import '../l10n/app_strings.dart';
+import '../services/connection_service.dart';
+import '../services/demo_connections.dart';
 import '../theme/colors.dart';
 import 'advisor_screen.dart';
 import 'assessments_screen.dart';
 import 'certificates_screen.dart';
+import 'connections_screen.dart';
 import 'peers_screen.dart';
 import 'profile_screen.dart';
 import 'settings_screen.dart';
@@ -17,6 +20,15 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> {
   int _currentIndex = 0;
+
+  // number of requests waiting for my answer (live)
+  late final Stream<int> _pending = ConnectionService().pendingForMe();
+
+  @override
+  void initState() {
+    super.initState();
+    DemoConnections.load(); // connections with the sample students
+  }
 
   // keys of the page titles (translated when shown)
   final List<String> _titleKeys = const [
@@ -54,6 +66,24 @@ class _MainScreenState extends State<MainScreen> {
         centerTitle: true,
         elevation: 0,
         actions: [
+          // requests and connections, with a red number for new requests
+          StreamBuilder<int>(
+            stream: _pending,
+            builder: (context, snap) {
+              final n = snap.data ?? 0;
+              return IconButton(
+                icon: Badge(
+                  isLabelVisible: n > 0,
+                  label: Text('$n'),
+                  child: const Icon(Icons.people_alt_outlined),
+                ),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ConnectionsScreen()),
+                ),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.settings_outlined),
             onPressed: _openSettings,
