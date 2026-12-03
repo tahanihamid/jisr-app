@@ -3,6 +3,7 @@ import '../l10n/app_strings.dart';
 import '../theme/colors.dart';
 import 'partner_exams_screen.dart';
 import 'quiz_subjects_screen.dart';
+import 'assessment_screen.dart';
 
 class _AssessmentTrack {
   final String badgeText;
@@ -289,7 +290,15 @@ class AssessmentsScreen extends StatelessWidget {
                   style: TextStyle(color: ctx.subText)),
               trailing: Icon(Icons.arrow_forward_ios_rounded,
                   size: 16, color: ctx.subText),
-              onTap: () => Navigator.pop(ctx),
+              onTap: () {
+                Navigator.pop(ctx);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) =>
+                          const AssessmentScreen(trackId: 'career')),
+                );
+              },
             ),
             ListTile(
               leading:
@@ -301,7 +310,14 @@ class AssessmentsScreen extends StatelessWidget {
                   style: TextStyle(color: ctx.subText)),
               trailing: Icon(Icons.arrow_forward_ios_rounded,
                   size: 16, color: ctx.subText),
-              onTap: () => Navigator.pop(ctx),
+              onTap: () {
+                Navigator.pop(ctx);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const AssessmentScreen(trackId: 'path')),
+                );
+              },
             ),
           ],
         ),
