@@ -1,9 +1,17 @@
+import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_ai/firebase_ai.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 // Gemini model name. Change it here if Google renames it.
 const String kAdvisorModel = 'gemini-3.5-flash-lite';
+
+// one photo that goes with a question
+class AdvisorPhoto {
+  final Uint8List bytes;
+  final String type; // for example image/jpeg
+  AdvisorPhoto(this.bytes, this.type);
+}
 
 class AdvisorService {
   ChatSession? _chat;
@@ -42,7 +50,10 @@ class AdvisorService {
         'Turkish). Keep answers short and practical, under 150 words, in a '
         'friendly tone. Use plain text only, no markdown symbols like ** or #. '
         'If a question is not about studies, career or student life, politely '
-        'bring the conversation back to those topics. Do not invent facts.';
+        'bring the conversation back to those topics. Do not invent facts. '
+        'The student may attach photos (for example a page of notes, an '
+        'exercise, a CV or a schedule). Read it and help with what it shows. '
+        'Never try to identify a person from a face.';
   }
 
   Future<ChatSession> _startChat() async {
@@ -54,11 +65,17 @@ class AdvisorService {
   }
 
   // Sends one message and returns the answer. The chat keeps the history.
-  Future<String> ask(String message) async {
+  // Photos can be sent with the message.
+  Future<String> ask(String message, {List<AdvisorPhoto> photos = const []}) async {
     _chat ??= await _startChat();
-    final response = await _chat!
-        .sendMessage(Content.text(message))
-        .timeout(const Duration(seconds: 60));
+    final content = photos.isEmpty
+        ? Content.text(message)
+        : Content.multi([
+            TextPart(message),
+            for (final p in photos) InlineDataPart(p.type, p.bytes),
+          ]);
+    final response =
+        await _chat!.sendMessage(content).timeout(const Duration(seconds: 60));
 
     final text = response.text;
     if (text == null || text.trim().isEmpty) {
