@@ -50,22 +50,22 @@ class _SplashScreenState extends State<SplashScreen> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // Same light tone as the logo image, so the edges blend in
-          const ColoredBox(color: Color(0xFFF2F2F2)),
+          // the logo has a transparent background, so it works in both themes
+          ColoredBox(color: context.appBg),
           LayoutBuilder(
             builder: (context, c) {
-              // Phone (tall screen): fill the whole screen.
-              // Wide screen (browser): keep the full logo visible.
-              final tall = c.maxHeight >= c.maxWidth;
-              return Image.asset(
-                'assets/logo.png',
-                fit: tall ? BoxFit.cover : BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) {
-                  return const Center(
-                    child: Icon(Icons.extension_rounded,
-                        size: 80, color: brandColor),
-                  );
-                },
+              // logo in the middle, about 70% of the width (not too big)
+              final width = (c.maxWidth * 0.7).clamp(200.0, 420.0);
+              return Center(
+                child: Image.asset(
+                  'assets/logo.png',
+                  width: width,
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) {
+                    return const Icon(Icons.extension_rounded,
+                        size: 80, color: brandColor);
+                  },
+                ),
               );
             },
           ),
@@ -80,7 +80,7 @@ class _SplashScreenState extends State<SplashScreen> {
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
                 letterSpacing: 0.5,
-                color: Colors.grey.shade700,
+                color: context.isDarkTheme ? Colors.white70 : Colors.grey.shade700,
               ),
             ),
           ),
