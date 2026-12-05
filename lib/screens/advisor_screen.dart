@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../l10n/app_strings.dart';
+import '../services/advisor_history_service.dart';
 import '../services/advisor_service.dart';
 import '../theme/colors.dart';
 
@@ -10,12 +11,14 @@ class _AdvisorMessage {
   final bool isUser;
   final bool isGreeting; // the greeting is written when it is shown
   final List<AdvisorPhoto> photos; // photos the student sent (if any)
+  final int photoCount; // for old chats (the photos are not saved)
 
   _AdvisorMessage(
       {required this.text,
       required this.isUser,
       this.isGreeting = false,
-      this.photos = const []});
+      this.photos = const [],
+      this.photoCount = 0});
 }
 
 class AdvisorScreen extends StatefulWidget {
@@ -30,6 +33,10 @@ class _AdvisorScreenState extends State<AdvisorScreen> {
   final ScrollController _scrollController = ScrollController();
   final AdvisorService _advisor = AdvisorService();
   final ImagePicker _picker = ImagePicker();
+  final AdvisorHistoryService _history = AdvisorHistoryService();
+  String? _chatId; // the saved chat we are in (null = not saved yet)
+  bool _loadingChat = true;
+  Future<void> _saving = Future.value(); // saves one after another
   bool _waiting = false; // true while Gemini is answering
   final List<AdvisorPhoto> _pending = []; // photos chosen but not sent yet
   static const int _maxPhotos = 4;
@@ -44,6 +51,90 @@ class _AdvisorScreenState extends State<AdvisorScreen> {
     'adv_p3',
     'adv_p4',
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLatest();
+  }
+
+  // when the student comes back, the last chat is opened to continue it
+  Future<void> _loadLatest() async {
+    try {
+      final id = await _history.latestChatId();
+      if (id != null) await _openChat(id);
+    } catch (e) {
+      debugPrint('Load chat error: $e');
+    }
+    if (mounted) setState(() => _loadingChat = false);
+  }
+
+  Future<void> _openChat(String id) async {
+    final saved = await _history.loadMessages(id);
+    await _advisor.continueChat(saved);
+    if (!mounted) return;
+    setState(() {
+      _chatId = id;
+      _pending.clear();
+      _messages
+        ..clear()
+        ..add(_AdvisorMessage(isUser: false, text: '', isGreeting: true))
+        ..addAll(saved.map((m) => _AdvisorMessage(
+            isUser: m.isUser, text: m.text, photoCount: m.photoCount)));
+    });
+    _scrollToBottom();
+  }
+
+  void _newChat() {
+    if (_waiting) return;
+    _advisor.reset();
+    setState(() {
+      _chatId = null;
+      _pending.clear();
+      _messages
+        ..clear()
+        ..add(_AdvisorMessage(isUser: false, text: '', isGreeting: true));
+    });
+  }
+
+  // saves a message, the chat is created with the first question
+  void _save(String text, bool isUser, {int photoCount = 0}) {
+    _saving = _saving.then((_) async {
+      try {
+        _chatId ??= await _history.createChat(text);
+        final id = _chatId;
+        if (id == null) return;
+        await _history.addMessage(id, text, isUser, photoCount: photoCount);
+      } catch (e) {
+        debugPrint('Save chat error: $e');
+      }
+    });
+  }
+
+  void _showChats() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.cardBg,
+      builder: (ctx) => _ChatsSheet(
+        history: _history,
+        currentId: _chatId,
+        onOpen: (id) async {
+          if (_waiting) return;
+          setState(() => _loadingChat = true);
+          try {
+            await _openChat(id);
+          } catch (e) {
+            debugPrint('Open chat error: $e');
+          }
+          if (mounted) setState(() => _loadingChat = false);
+        },
+        onDeleted: (id) {
+          if (id == _chatId) _newChat();
+        },
+      ),
+    );
+  }
 
   // opens the camera or the gallery and keeps the photos until send
   Future<void> _pickImage(ImageSource source) async {
@@ -127,6 +218,7 @@ class _AdvisorScreenState extends State<AdvisorScreen> {
       _pending.clear();
       _waiting = true;
     });
+    _save(question, true, photoCount: photos.length);
     _messageController.clear();
     _scrollToBottom();
 
@@ -139,6 +231,7 @@ class _AdvisorScreenState extends State<AdvisorScreen> {
       answer = photos.isNotEmpty ? trNow('adv_img_fail') : _generateResponse(question);
     }
 
+    _save(answer, false);
     if (!mounted) return;
     setState(() {
       _messages.add(_AdvisorMessage(isUser: false, text: answer));
@@ -199,6 +292,28 @@ class _AdvisorScreenState extends State<AdvisorScreen> {
       backgroundColor: context.appBg,
       body: Column(
         children: [
+          if (_loadingChat)
+            const LinearProgressIndicator(minHeight: 2, color: brandColor),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
+              children: [
+                TextButton.icon(
+                  onPressed: _showChats,
+                  icon: const Icon(Icons.history, size: 18),
+                  label: Text(context.tr('adv_history')),
+                  style: TextButton.styleFrom(foregroundColor: brandColor),
+                ),
+                const Spacer(),
+                TextButton.icon(
+                  onPressed: _waiting ? null : _newChat,
+                  icon: const Icon(Icons.add_comment_outlined, size: 18),
+                  label: Text(context.tr('adv_new_chat')),
+                  style: TextButton.styleFrom(foregroundColor: brandColor),
+                ),
+              ],
+            ),
+          ),
           if (_messages.length <= 1)
             Container(
               width: double.infinity,
@@ -327,6 +442,25 @@ class _AdvisorScreenState extends State<AdvisorScreen> {
                             height: 1.35,
                           ),
                         ),
+                        // old chat: photos are not saved, only the number
+                        if (msg.photoCount > 0 && msg.photos.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.photo_outlined,
+                                    size: 14, color: Colors.white70),
+                                const SizedBox(width: 4),
+                                Text(
+                                  context.trf(
+                                      'adv_photos_n', {'n': msg.photoCount}),
+                                  style: const TextStyle(
+                                      fontSize: 12, color: Colors.white70),
+                                ),
+                              ],
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -447,6 +581,120 @@ class _AdvisorScreenState extends State<AdvisorScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// list of the saved chats (opens from the Chats button)
+class _ChatsSheet extends StatefulWidget {
+  final AdvisorHistoryService history;
+  final String? currentId;
+  final void Function(String id) onOpen;
+  final void Function(String id) onDeleted;
+
+  const _ChatsSheet({
+    required this.history,
+    required this.currentId,
+    required this.onOpen,
+    required this.onDeleted,
+  });
+
+  @override
+  State<_ChatsSheet> createState() => _ChatsSheetState();
+}
+
+class _ChatsSheetState extends State<_ChatsSheet> {
+  late Future<List<AdvisorChatInfo>> _future = widget.history.listChats();
+
+  Future<void> _delete(AdvisorChatInfo chat) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: Text(ctx.tr('adv_delete_chat')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(ctx.tr('adv_delete_no')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(ctx.tr('adv_delete_yes'),
+                style: const TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    await widget.history.deleteChat(chat.id);
+    widget.onDeleted(chat.id);
+    if (!mounted) return;
+    setState(() => _future = widget.history.listChats());
+  }
+
+  String _date(DateTime? d) =>
+      d == null ? '' : '${d.day}/${d.month}/${d.year}';
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.6),
+        child: FutureBuilder<List<AdvisorChatInfo>>(
+          future: _future,
+          builder: (context, snap) {
+            if (snap.connectionState != ConnectionState.done) {
+              return const SizedBox(
+                height: 120,
+                child: Center(
+                    child: CircularProgressIndicator(color: brandColor)),
+              );
+            }
+            final chats = snap.data ?? [];
+            if (chats.isEmpty) {
+              return SizedBox(
+                height: 120,
+                child: Center(
+                  child: Text(context.tr('adv_no_chats'),
+                      style: TextStyle(color: context.subText)),
+                ),
+              );
+            }
+            return ListView.builder(
+              shrinkWrap: true,
+              itemCount: chats.length,
+              itemBuilder: (context, i) {
+                final chat = chats[i];
+                final current = chat.id == widget.currentId;
+                return ListTile(
+                  leading: Icon(Icons.chat_bubble_outline,
+                      color: current ? brandColor : context.subText),
+                  title: Text(
+                    chat.title.isEmpty ? '...' : chat.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: context.mainText,
+                      fontWeight: current ? FontWeight.bold : FontWeight.normal,
+                    ),
+                  ),
+                  subtitle: Text(_date(chat.updatedAt),
+                      style: TextStyle(fontSize: 12, color: context.subText)),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete_outline, size: 20),
+                    color: context.subText,
+                    onPressed: () => _delete(chat),
+                  ),
+                  onTap: () {
+                    Navigator.pop(context);
+                    widget.onOpen(chat.id);
+                  },
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }

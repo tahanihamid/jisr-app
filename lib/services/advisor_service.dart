@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_ai/firebase_ai.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'advisor_history_service.dart';
 
 // Gemini model name. Change it here if Google renames it.
 const String kAdvisorModel = 'gemini-3.5-flash-lite';
@@ -56,12 +57,35 @@ class AdvisorService {
         'Never try to identify a person from a face.';
   }
 
-  Future<ChatSession> _startChat() async {
+  Future<ChatSession> _startChat({List<Content>? history}) async {
     final model = FirebaseAI.googleAI().generativeModel(
       model: kAdvisorModel,
       systemInstruction: Content.system(await _buildInstructions()),
     );
-    return model.startChat();
+    return model.startChat(history: history);
+  }
+
+  // forgets the old conversation (used for a new chat)
+  void reset() {
+    _chat = null;
+  }
+
+  // Opens an old chat: the model gets the old messages as history, so the
+  // student can continue it. Photos are not saved, so only a note is sent.
+  Future<void> continueChat(List<SavedAdvisorMessage> saved) async {
+    final history = <Content>[];
+    for (final m in saved) {
+      final wantUser = history.length.isEven; // user, model, user, model...
+      if (m.isUser != wantUser) continue;
+      var text = m.text;
+      if (m.isUser && m.photoCount > 0) {
+        text = '$text\n[The student sent ${m.photoCount} photo(s) here.]';
+      }
+      history.add(wantUser ? Content('user', [TextPart(text)]) : Content.model([TextPart(text)]));
+    }
+    // the history must end with an answer of the model
+    if (history.isNotEmpty && history.length.isOdd) history.removeLast();
+    _chat = await _startChat(history: history);
   }
 
   // Sends one message and returns the answer. The chat keeps the history.
