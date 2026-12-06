@@ -299,6 +299,9 @@ const Map<String, Map<String, String>> kMoreStrings = {
     'hours_n': '{n} volunteering hours',
     'copy_link': 'Copy verification link',
     'link_copied': 'Link copied',
+    'cert_pdf': 'Download PDF',
+    'pdf_wait': 'Preparing the PDF...',
+    'pdf_fail': 'Could not make the PDF. Check your internet and try again.',
   },
   'ar': {
     'search_hint': 'ابحث بالاسم أو التخصص أو المهارة...',
@@ -597,6 +600,9 @@ const Map<String, Map<String, String>> kMoreStrings = {
     'hours_n': '{n} ساعة تطوع',
     'copy_link': 'نسخ رابط التحقق',
     'link_copied': 'تم نسخ الرابط',
+    'cert_pdf': 'تحميل PDF',
+    'pdf_wait': 'جاري تجهيز ملف PDF...',
+    'pdf_fail': 'تعذر إنشاء الملف. تحقق من الإنترنت وحاول مرة أخرى.',
   },
   'tr': {
     'search_hint': 'İsim, bölüm veya beceriye göre ara...',
@@ -895,6 +901,9 @@ const Map<String, Map<String, String>> kMoreStrings = {
     'hours_n': '{n} saat gönüllülük',
     'copy_link': 'Doğrulama bağlantısını kopyala',
     'link_copied': 'Bağlantı kopyalandı',
+    'cert_pdf': 'PDF indir',
+    'pdf_wait': 'PDF hazırlanıyor...',
+    'pdf_fail': 'PDF oluşturulamadı. İnternetini kontrol edip tekrar dene.',
   },
 };
 

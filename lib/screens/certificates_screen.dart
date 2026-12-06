@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../l10n/app_strings.dart';
+import '../services/certificate_pdf.dart';
 import '../theme/colors.dart';
 import 'add_certificate_screen.dart';
 import 'verify_certificate_screen.dart';
@@ -669,10 +670,53 @@ class _CertificatesScreenState extends State<CertificatesScreen>
                 ),
               ),
               const SizedBox(height: 10),
+              // downloads the certificate as a PDF file
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                  label: Text(ctx.tr('cert_pdf')),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: brandColor,
+                    side: const BorderSide(color: brandColor),
+                  ),
+                  onPressed: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final wait = ctx.tr('pdf_wait');
+                    final fail = ctx.tr('pdf_fail');
+                    messenger.showSnackBar(SnackBar(content: Text(wait)));
+                    try {
+                      await downloadCertificatePdf(
+                        studentName: name,
+                        title: c.title,
+                        issuer: c.issuer,
+                        dateText: c.dateText,
+                        id: c.id,
+                        url: '$kVerifyUrl${c.id}',
+                        isExperience: c.category == 'experience',
+                        extraLine: _pdfExtraLine(c),
+                      );
+                    } catch (e) {
+                      debugPrint('PDF error: $e');
+                      messenger.showSnackBar(SnackBar(content: Text(fail)));
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(height: 10),
             ],
           ),
         ),
       ),
     );
+  }
+
+  // same as _extraLine but always in English (for the PDF)
+  String _pdfExtraLine(Certificate c) {
+    final parts = <String>[];
+    if (c.role.isNotEmpty) parts.add(c.role);
+    if (c.score != null) parts.add('Score: ${c.score}%');
+    if (c.hours != null) parts.add('${c.hours} volunteering hours');
+    return parts.join(' • ');
   }
 }
