@@ -5,7 +5,7 @@ import '../services/demo_connections.dart';
 import '../theme/colors.dart';
 import 'advisor_screen.dart';
 import 'assessments_screen.dart';
-import 'certificates_screen.dart';
+import 'certificates_hub.dart';
 import 'connections_screen.dart';
 import 'peers_screen.dart';
 import 'profile_screen.dart';
@@ -43,7 +43,7 @@ class _MainScreenState extends State<MainScreen> {
     PeersScreen(),
     AdvisorScreen(),
     AssessmentsScreen(),
-    CertificatesScreen(),
+    CertificatesHub(),
     ProfileScreen(),
   ];
 
