@@ -1,5 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../l10n/app_strings.dart';
 import '../services/connection_service.dart';
@@ -19,6 +22,8 @@ class ChatRoomScreen extends StatefulWidget {
 class _ChatRoomScreenState extends State<ChatRoomScreen> {
   final _service = ConnectionService();
   final _controller = TextEditingController();
+  final _picker = ImagePicker();
+  bool _sendingPhoto = false;
   late final Stream<Connection?> _connection = _service.watchWith(
       widget.connectionId
           .split('_')
@@ -43,6 +48,66 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(context.tr('msg_failed'))));
     }
+  }
+
+  // camera or gallery, the photo is made small before it is sent
+  Future<void> _pickPhoto() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: Text(ctx.tr('adv_camera')),
+              onTap: () => Navigator.pop(ctx, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: Text(ctx.tr('adv_gallery')),
+              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null) return;
+    try {
+      final file =
+          await _picker.pickImage(source: source, maxWidth: 900, imageQuality: 60);
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      if (bytes.length > 600 * 1024) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(context.tr('chat_photo_big'))));
+        return;
+      }
+      setState(() => _sendingPhoto = true);
+      await _service.sendPhoto(widget.connectionId, bytes);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.tr('msg_failed'))));
+    } finally {
+      if (mounted) setState(() => _sendingPhoto = false);
+    }
+  }
+
+  // the photo opens big, the student can zoom it
+  void _openPhoto(Uint8List bytes) {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.black,
+        insetPadding: const EdgeInsets.all(12),
+        child: GestureDetector(
+          onTap: () => Navigator.pop(ctx),
+          child: InteractiveViewer(child: Image.memory(bytes)),
+        ),
+      ),
+    );
   }
 
   Future<void> _confirmBlock() async {
@@ -145,11 +210,27 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                   color: mine ? brandColor : context.softBg,
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: Text(
-                  '${m['text'] ?? ''}',
-                  style: TextStyle(
-                      height: 1.35,
-                      color: mine ? Colors.white : context.mainText),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (m['image'] is Blob)
+                      GestureDetector(
+                        onTap: () => _openPhoto((m['image'] as Blob).bytes),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.memory((m['image'] as Blob).bytes,
+                              fit: BoxFit.cover),
+                        ),
+                      ),
+                    if ('${m['text'] ?? ''}'.isNotEmpty)
+                      Text(
+                        '${m['text']}',
+                        style: TextStyle(
+                            height: 1.35,
+                            color: mine ? Colors.white : context.mainText),
+                      ),
+                  ],
                 ),
               ),
             );
@@ -165,6 +246,10 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
         child: Row(
           children: [
+            IconButton(
+              icon: const Icon(Icons.add_photo_alternate_outlined, color: brandColor),
+              onPressed: _sendingPhoto ? null : _pickPhoto,
+            ),
             Expanded(
               child: TextField(
                 controller: _controller,

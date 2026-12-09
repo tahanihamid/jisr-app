@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -139,6 +141,15 @@ class ConnectionService {
       _doc(id).collection('messages').add({
         'from': me,
         'text': text.trim(),
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+  // a small photo inside the chat (kept in the message itself, no Storage needed)
+  Future<void> sendPhoto(String id, Uint8List bytes) =>
+      _doc(id).collection('messages').add({
+        'from': me,
+        'text': '',
+        'image': Blob(bytes),
         'createdAt': FieldValue.serverTimestamp(),
       });
 }
