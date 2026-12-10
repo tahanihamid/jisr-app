@@ -30,19 +30,16 @@ class DemoConnections {
 
   static Future<void> _save() async {
     final prefs = await SharedPreferences.getInstance();
-    // only the accepted ones are kept
-    final accepted = Map.of(state.value)
-      ..removeWhere((_, v) => v['status'] != 'accepted');
-    await prefs.setString(_key, jsonEncode(accepted));
+    await prefs.setString(_key, jsonEncode(state.value));
   }
 
-  // Send a request: the sample student "accepts" after 2 seconds
+  // Send a request to a sample student. Like with a real student,
+  // it stays "waiting" until the other side accepts (a sample never does).
   static Future<void> request(Peer p) async {
-    Map<String, String> entry(String status) =>
-        {'name': p.name, 'major': p.major, 'status': status};
-    state.value = {...state.value, p.id: entry('pending')};
-    await Future.delayed(const Duration(seconds: 2));
-    state.value = {...state.value, p.id: entry('accepted')};
+    state.value = {
+      ...state.value,
+      p.id: {'name': p.name, 'major': p.major, 'status': 'pending'},
+    };
     await _save();
   }
 }
