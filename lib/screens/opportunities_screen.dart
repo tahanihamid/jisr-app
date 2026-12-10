@@ -21,7 +21,10 @@ class _OpportunitiesScreenState extends State<OpportunitiesScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs;
   final _service = OpportunityService();
-  late final Stream<QuerySnapshot<Map<String, dynamic>>> _mine =
+  // each tab gets its own stream, a shared one made the second tab wait forever
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _forBrowse =
+      _service.myApplications();
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _forMine =
       _service.myApplications();
 
   String _major = '';
@@ -86,7 +89,7 @@ class _OpportunitiesScreenState extends State<OpportunitiesScreen>
 
   Widget _browse() {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: _mine,
+      stream: _forBrowse,
       builder: (context, snap) {
         final applied = {
           for (final d in snap.data?.docs ?? [])
@@ -193,7 +196,7 @@ class _OpportunitiesScreenState extends State<OpportunitiesScreen>
 
   Widget _myApplications() {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: _mine,
+      stream: _forMine,
       builder: (context, snap) {
         if (snap.hasError) {
           return Center(

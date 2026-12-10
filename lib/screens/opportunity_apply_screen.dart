@@ -1,4 +1,3 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -6,6 +5,7 @@ import 'dart:typed_data';
 
 import '../data/opportunities.dart';
 import '../l10n/app_strings.dart';
+import '../services/cv_picker.dart';
 import '../services/opportunity_service.dart';
 import '../theme/colors.dart';
 
@@ -57,20 +57,17 @@ class _OpportunityApplyScreenState extends State<OpportunityApplyScreen> {
 
   Future<void> _pickCv() async {
     try {
-      final file = await FilePicker.pickFile(
-        type: FileType.custom,
-        allowedExtensions: ['pdf'],
-      );
-      if (file == null) return;
-      final bytes = await file.readAsBytes();
+      final picked = await pickPdf();
+      if (picked == null) return;
       if (!mounted) return;
-      if (bytes.length > OpportunityService.maxCvBytes) {
-        setState(() => _cvError = context.tr('opp_cv_big'));
+      if (picked.bytes.length > OpportunityService.maxCvBytes) {
+        final kb = (picked.bytes.length / 1024).round();
+        setState(() => _cvError = '${context.tr('opp_cv_big')} ($kb KB)');
         return;
       }
       setState(() {
-        _cvName = file.name;
-        _cvBytes = bytes;
+        _cvName = '${picked.name} (${(picked.bytes.length / 1024).round()} KB)';
+        _cvBytes = picked.bytes;
         _cvError = null;
       });
     } catch (e) {
