@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import '../l10n/app_strings.dart';
 import '../services/connection_service.dart';
 import '../theme/colors.dart';
+import 'peer_info_screen.dart';
 
 // A real chat between two students. Messages are saved in Firestore.
 class ChatRoomScreen extends StatefulWidget {
@@ -110,6 +111,42 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     );
   }
 
+  // open the other student's details
+  void _openInfo() {
+    final peerId = widget.connectionId
+        .split('_')
+        .firstWhere((u) => u != _service.me, orElse: () => '');
+    if (peerId.isEmpty) return;
+    Navigator.push(context,
+        MaterialPageRoute(builder: (_) => PeerInfoScreen(peerId: peerId)));
+  }
+
+  Future<void> _confirmDelete(String messageId) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.tr('msg_delete_title')),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(ctx.tr('stay_cancel'))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(ctx.tr('msg_delete'),
+                  style: const TextStyle(color: Colors.red))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await _service.deleteMessage(widget.connectionId, messageId);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.tr('msg_failed'))));
+    }
+  }
+
   Future<void> _confirmBlock() async {
     final ok = await showDialog<bool>(
       context: context,
@@ -142,7 +179,33 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         return Scaffold(
           backgroundColor: context.appBg,
           appBar: AppBar(
-            title: Text(widget.peerName),
+            // like Instagram: tap the name to open their profile
+            title: InkWell(
+              onTap: _openInfo,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircleAvatar(
+                      radius: 16,
+                      backgroundColor: brandColor.withValues(alpha: 0.2),
+                      child: Text(
+                        widget.peerName.trim().isEmpty
+                            ? '?'
+                            : widget.peerName.trim()[0].toUpperCase(),
+                        style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: brandColor),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Flexible(child: Text(widget.peerName)),
+                  ],
+                ),
+              ),
+            ),
             actions: [
               PopupMenuButton<String>(
                 onSelected: (v) {
@@ -200,7 +263,10 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
               alignment: mine
                   ? AlignmentDirectional.centerEnd
                   : AlignmentDirectional.centerStart,
-              child: Container(
+              // hold my own message to delete it
+              child: GestureDetector(
+                onLongPress: mine ? () => _confirmDelete(docs[i].id) : null,
+                child: Container(
                 margin: const EdgeInsets.symmetric(vertical: 4),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -233,6 +299,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                   ],
                 ),
               ),
+              ),
             );
           },
         );
@@ -247,7 +314,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         child: Row(
           children: [
             IconButton(
-              icon: const Icon(Icons.add_photo_alternate_outlined, color: brandColor),
+              icon: Icon(Icons.add_photo_alternate_outlined, color: brandColor),
               onPressed: _sendingPhoto ? null : _pickPhoto,
             ),
             Expanded(

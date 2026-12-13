@@ -152,4 +152,8 @@ class ConnectionService {
         'image': Blob(bytes),
         'createdAt': FieldValue.serverTimestamp(),
       });
+
+  // delete one of my own messages
+  Future<void> deleteMessage(String id, String messageId) =>
+      _doc(id).collection('messages').doc(messageId).delete();
 }
