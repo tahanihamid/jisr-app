@@ -4,6 +4,7 @@ import 'firebase_options.dart';
 import 'l10n/app_strings.dart';
 import 'screens/public_verify_screen.dart';
 import 'screens/splash_screen.dart';
+import 'services/browser_theme.dart';
 import 'theme/app_theme.dart';
 import 'theme/colors.dart';
 
@@ -46,14 +47,19 @@ class JisrApp extends StatelessWidget {
               darkTheme: AppTheme.dark,
               home: _firstScreen(),
               // Arabic is written right-to-left, the others left-to-right
-              builder: (context, child) => LanguageScope(
-                lang: lang,
-                child: Directionality(
-                  textDirection:
-                      lang == 'ar' ? TextDirection.rtl : TextDirection.ltr,
-                  child: child!,
-                ),
-              ),
+              builder: (context, child) {
+                // the browser top bar follows dark / light mode too
+                setBrowserColor(
+                    Theme.of(context).brightness == Brightness.dark);
+                return LanguageScope(
+                  lang: lang,
+                  child: Directionality(
+                    textDirection:
+                        lang == 'ar' ? TextDirection.rtl : TextDirection.ltr,
+                    child: child!,
+                  ),
+                );
+              },
             );
           },
         );
