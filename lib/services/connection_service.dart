@@ -156,4 +156,20 @@ class ConnectionService {
   // delete one of my own messages
   Future<void> deleteMessage(String id, String messageId) =>
       _doc(id).collection('messages').doc(messageId).delete();
+
+  // I read the chat: save the time, so the other student sees "Seen"
+  Future<void> markRead(String id) => _doc(id)
+      .collection('reads')
+      .doc(me)
+      .set({'at': FieldValue.serverTimestamp()});
+
+  // When the other student last read the chat (null if never)
+  Stream<DateTime?> peerReadAt(String id, String peerId) => _doc(id)
+      .collection('reads')
+      .doc(peerId)
+      .snapshots()
+      .map((d) {
+        final t = d.data()?['at'];
+        return t is Timestamp ? t.toDate() : null;
+      });
 }

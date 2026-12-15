@@ -32,11 +32,18 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
           .firstWhere((u) => u != _service.me, orElse: () => ''));
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _messages =
       _service.messages(widget.connectionId);
+  late final String _peerId = widget.connectionId
+      .split('_')
+      .firstWhere((u) => u != _service.me, orElse: () => '');
+  late final Stream<DateTime?> _peerRead =
+      _service.peerReadAt(widget.connectionId, _peerId);
+  String _lastMarked = ''; // the last message id I marked as read
 
   @override
   void initState() {
     super.initState();
     UnreadService.instance.chatOpened(widget.connectionId);
+    _service.markRead(widget.connectionId).catchError((_) {});
   }
 
   @override
@@ -127,6 +134,69 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     if (peerId.isEmpty) return;
     Navigator.push(context,
         MaterialPageRoute(builder: (_) => PeerInfoScreen(peerId: peerId)));
+  }
+
+  // details of one message: time, seen or not, and delete (my own only)
+  void _showDetails(String messageId, Map<String, dynamic> m, bool mine) {
+    final ts = m['createdAt'];
+    final sent = ts is Timestamp ? ts.toDate() : null;
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.schedule, size: 18, color: ctx.subText),
+                  const SizedBox(width: 10),
+                  Text(
+                      '${ctx.tr('msg_sent')}: ${sent == null ? '...' : _time(sent)}',
+                      style: TextStyle(color: ctx.mainText)),
+                ],
+              ),
+              if (mine) ...[
+                const SizedBox(height: 14),
+                FutureBuilder<DateTime?>(
+                  future: _peerRead.first,
+                  builder: (context, snap) {
+                    final read = snap.data;
+                    final seen = read != null &&
+                        sent != null &&
+                        !read.isBefore(sent);
+                    return Row(
+                      children: [
+                        Icon(Icons.done_all,
+                            size: 18, color: seen ? brandColor : ctx.subText),
+                        const SizedBox(width: 10),
+                        Text(seen ? ctx.tr('seen') : ctx.tr('not_seen'),
+                            style: TextStyle(color: ctx.mainText)),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 6),
+                const Divider(),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading:
+                      const Icon(Icons.delete_outline, color: Colors.red),
+                  title: Text(ctx.tr('msg_delete'),
+                      style: const TextStyle(color: Colors.red)),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _confirmDelete(messageId);
+                  },
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _confirmDelete(String messageId) async {
@@ -242,6 +312,17 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     );
   }
 
+  // 14:05 for today, 12/12 14:05 for older messages
+  String _time(DateTime t) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    final hm = '${two(t.hour)}:${two(t.minute)}';
+    final now = DateTime.now();
+    if (t.year == now.year && t.month == now.month && t.day == now.day) {
+      return hm;
+    }
+    return '${two(t.day)}/${two(t.month)} $hm';
+  }
+
   Widget _messageList() {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: _messages,
@@ -255,6 +336,12 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
           return const Center(child: CircularProgressIndicator());
         }
         final docs = snap.data!.docs;
+        if (docs.isNotEmpty &&
+            docs.first.data()['from'] != _service.me &&
+            docs.first.id != _lastMarked) {
+          _lastMarked = docs.first.id;
+          _service.markRead(widget.connectionId).catchError((_) {});
+        }
         if (docs.isEmpty) {
           return Center(
               child: Text(context.tr('chat_empty'),
@@ -271,42 +358,70 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
               alignment: mine
                   ? AlignmentDirectional.centerEnd
                   : AlignmentDirectional.centerStart,
-              // hold my own message to delete it
-              child: GestureDetector(
-                onLongPress: mine ? () => _confirmDelete(docs[i].id) : null,
-                child: Container(
-                margin: const EdgeInsets.symmetric(vertical: 4),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                constraints: BoxConstraints(
-                    maxWidth: MediaQuery.of(context).size.width * 0.75),
-                decoration: BoxDecoration(
-                  color: mine ? brandColor : context.softBg,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (m['image'] is Blob)
-                      GestureDetector(
-                        onTap: () => _openPhoto((m['image'] as Blob).bytes),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: Image.memory((m['image'] as Blob).bytes,
-                              fit: BoxFit.cover),
-                        ),
+              child: Column(
+                crossAxisAlignment:
+                    mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                children: [
+                  // hold a message to see its details
+                  GestureDetector(
+                    onLongPress: () => _showDetails(docs[i].id, m, mine),
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 10),
+                      constraints: BoxConstraints(
+                          maxWidth: MediaQuery.of(context).size.width * 0.75),
+                      decoration: BoxDecoration(
+                        color: mine ? brandColor : context.softBg,
+                        borderRadius: BorderRadius.circular(16),
                       ),
-                    if ('${m['text'] ?? ''}'.isNotEmpty)
-                      Text(
-                        '${m['text']}',
-                        style: TextStyle(
-                            height: 1.35,
-                            color: mine ? Colors.white : context.mainText),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (m['image'] is Blob)
+                            GestureDetector(
+                              onTap: () =>
+                                  _openPhoto((m['image'] as Blob).bytes),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: Image.memory(
+                                    (m['image'] as Blob).bytes,
+                                    fit: BoxFit.cover),
+                              ),
+                            ),
+                          if ('${m['text'] ?? ''}'.isNotEmpty)
+                            Text(
+                              '${m['text']}',
+                              style: TextStyle(
+                                  height: 1.35,
+                                  color:
+                                      mine ? Colors.white : context.mainText),
+                            ),
+                        ],
                       ),
-                  ],
-                ),
-              ),
+                    ),
+                  ),
+                  // "Seen" only under my last message, when they read it
+                  if (mine && i == 0)
+                    StreamBuilder<DateTime?>(
+                      stream: _peerRead,
+                      builder: (context, readSnap) {
+                        final read = readSnap.data;
+                        final ts = m['createdAt'];
+                        final seen = read != null &&
+                            ts is Timestamp &&
+                            !read.isBefore(ts.toDate());
+                        if (!seen) return const SizedBox.shrink();
+                        return Padding(
+                          padding: const EdgeInsets.fromLTRB(6, 0, 6, 2),
+                          child: Text(context.tr('seen'),
+                              style: TextStyle(
+                                  fontSize: 10, color: context.subText)),
+                        );
+                      },
+                    ),
+                ],
               ),
             );
           },
