@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_strings.dart';
 import '../services/connection_service.dart';
 import '../services/demo_connections.dart';
+import '../services/unread_service.dart';
 import '../theme/colors.dart';
 import 'advisor_screen.dart';
 import 'assessments_screen.dart';
@@ -28,6 +29,7 @@ class _MainScreenState extends State<MainScreen> {
   void initState() {
     super.initState();
     DemoConnections.load(); // connections with the sample students
+    UnreadService.instance.start(); // new messages
   }
 
   // keys of the page titles (translated when shown)
@@ -70,17 +72,24 @@ class _MainScreenState extends State<MainScreen> {
           StreamBuilder<int>(
             stream: _pending,
             builder: (context, snap) {
-              final n = snap.data ?? 0;
-              return IconButton(
-                icon: Badge(
-                  isLabelVisible: n > 0,
-                  label: Text('$n'),
-                  child: const Icon(Icons.people_alt_outlined),
-                ),
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const ConnectionsScreen()),
-                ),
+              return ValueListenableBuilder<Set<String>>(
+                valueListenable: UnreadService.instance.unread,
+                builder: (context, unread, _) {
+                  // new requests + chats with a new message
+                  final n = (snap.data ?? 0) + unread.length;
+                  return IconButton(
+                    icon: Badge(
+                      isLabelVisible: n > 0,
+                      label: Text('$n'),
+                      child: const Icon(Icons.people_alt_outlined),
+                    ),
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const ConnectionsScreen()),
+                    ),
+                  );
+                },
               );
             },
           ),

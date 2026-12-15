@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../l10n/app_strings.dart';
 import '../services/connection_service.dart';
+import '../services/unread_service.dart';
 import '../theme/colors.dart';
 import 'peer_info_screen.dart';
 
@@ -33,7 +34,14 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       _service.messages(widget.connectionId);
 
   @override
+  void initState() {
+    super.initState();
+    UnreadService.instance.chatOpened(widget.connectionId);
+  }
+
+  @override
   void dispose() {
+    UnreadService.instance.chatClosed(widget.connectionId);
     _controller.dispose();
     super.dispose();
   }

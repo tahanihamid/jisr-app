@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../l10n/app_strings.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'unread_service.dart';
 
 // A message that is already written for the student
 class AppMessage implements Exception {
@@ -99,7 +101,10 @@ class AuthService {
     await _auth.sendPasswordResetEmail(email: email);
   }
 
-  Future<void> signOut() => _auth.signOut();
+  Future<void> signOut() {
+    UnreadService.instance.stop(); // stop watching the chats
+    return _auth.signOut();
+  }
 
   // Turns Firebase error codes into messages a student can understand
   String friendlyError(Object e) {

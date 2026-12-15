@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_strings.dart';
 import '../services/connection_service.dart';
 import '../services/demo_connections.dart';
+import '../services/unread_service.dart';
 import '../theme/colors.dart';
 import 'chat_room_screen.dart';
 import 'peers_screen.dart' show ChatScreen;
@@ -73,8 +74,17 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
               ? context.tr('blocked_note')
               : context.td(c.otherMajor(_service.me)),
           style: TextStyle(fontSize: 12, color: context.subText)),
-      trailing: Icon(Icons.chat_bubble_outline,
-          size: 20, color: iBlocked ? context.subText : brandColor),
+      // a red dot when there is a new message
+      trailing: ValueListenableBuilder<Set<String>>(
+        valueListenable: UnreadService.instance.unread,
+        builder: (context, unread, _) => unread.contains(c.id)
+            ? const Badge(
+                smallSize: 11, // just a red dot
+                child: Icon(Icons.chat_bubble, size: 20, color: brandColor),
+              )
+            : Icon(Icons.chat_bubble_outline,
+                size: 20, color: iBlocked ? context.subText : brandColor),
+      ),
       onTap: () => Navigator.push(
         context,
         MaterialPageRoute(
