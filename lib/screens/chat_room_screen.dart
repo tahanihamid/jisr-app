@@ -437,7 +437,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         child: Row(
           children: [
             IconButton(
-              icon: Icon(Icons.add_photo_alternate_outlined, color: brandColor),
+              icon: const Icon(Icons.add_photo_alternate_outlined, color: brandColor),
               onPressed: _sendingPhoto ? null : _pickPhoto,
             ),
             Expanded(
